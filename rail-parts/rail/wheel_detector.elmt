@@ -1,0 +1,15 @@
+<definition version="0.90" type="element" link_type="simple" width="60" height="50" hotspot_x="30" hotspot_y="30">
+    <uuid uuid="{4031f6c2-29c5-5328-91e7-76fc1594a104}"/>
+    <names>
+        <name lang="en">Wheel detector (WD)</name>
+    </names>
+    <informations>Black box beside the rail; the arrow points toward the protected switch. Cable terminals 1-3. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <polygon x1="-12.0" y1="-8.0" x2="12.0" y2="-8.0" x3="12.0" y3="8.0" x4="-12.0" y4="8.0" style="line-style:normal;line-weight:normal;filling:black;color:black" antialias="true"/>
+        <polygon x1="2.0" y1="-15.8" x2="8.4" y2="-12.0" x3="2.0" y3="-8.2" style="line-style:normal;line-weight:normal;filling:black;color:black" antialias="true"/>
+        <terminal uuid="{007f2475-a2af-582d-bb42-10478eaaf1b8}" name="1" x="0.0" y="10.0" orientation="s" type="Generic"/>
+        <terminal uuid="{4b7e572c-88a7-50eb-bb4a-8447fa19ccfc}" name="2" x="-10.0" y="0.0" orientation="w" type="Generic"/>
+        <terminal uuid="{2c54841d-17a5-57c6-8733-85ff9fb408b7}" name="3" x="10.0" y="0.0" orientation="e" type="Generic"/>
+        <dynamic_text x="-12.0" y="12.0" z="10" text_width="-1" Halignment="AlignLeft" Valignment="AlignTop" frame="false" rotation="0" keep_visual_rotation="false" text_from="ElementInfo" uuid="{e20b5dde-3915-54c6-83a3-368334b59aef}" font="DejaVu Sans,7,-1,5,50,0,0,0,0,0,Regular"><text></text><info_name>label</info_name></dynamic_text>
+    </description>
+</definition>

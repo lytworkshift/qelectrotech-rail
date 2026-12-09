@@ -1,0 +1,17 @@
+<definition version="0.90" type="element" link_type="simple" width="80" height="50" hotspot_x="30" hotspot_y="30">
+    <uuid uuid="{0384721e-1f41-5b88-a5d5-b8ae7133e894}"/>
+    <names>
+        <name lang="en">Turnout, facing point west (&lt;)</name>
+    </names>
+    <informations>Points at A. B = straight (normal), C = diverging leg at 30 deg. Mirror (vertical) for a downward leg. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <line x1="-20.0" y1="0.0" x2="40.0" y2="0.0" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:normal;line-weight:hight;filling:none;color:HTMLGrayDimGray" antialias="true"/>
+        <line x1="0.0" y1="0.0" x2="30.3" y2="-17.5" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:normal;line-weight:hight;filling:none;color:HTMLGrayDimGray" antialias="true"/>
+        <polygon x1="0.0" y1="-7.0" x2="-6.0" y2="4.0" x3="6.0" y3="4.0" style="line-style:normal;line-weight:normal;filling:black;color:black" antialias="true"/>
+        <terminal uuid="{eff898cd-de98-5050-81ad-3da403c300d7}" name="A" x="-20.0" y="0.0" orientation="w" type="Generic"/>
+        <terminal uuid="{2baa4db0-e8b5-5ea6-b94f-f0ba63bb01cc}" name="B" x="40.0" y="0.0" orientation="e" type="Generic"/>
+        <terminal uuid="{2ff09006-c0c2-56fd-afbd-91cd34c10978}" name="C" x="30.3" y="-17.5" orientation="e" type="Generic"/>
+        <terminal uuid="{bab4bceb-2afa-5ee8-9802-c20b9aa1c980}" name="P" x="0.0" y="0.0" orientation="s" type="Generic"/>
+        <dynamic_text x="-18.0" y="8.0" z="10" text_width="-1" Halignment="AlignLeft" Valignment="AlignTop" frame="false" rotation="0" keep_visual_rotation="false" text_from="ElementInfo" uuid="{32b786e7-e09c-5acb-b520-6434eca21df2}" font="DejaVu Sans,7,-1,5,50,0,0,0,0,0,Regular"><text></text><info_name>label</info_name></dynamic_text>
+    </description>
+</definition>

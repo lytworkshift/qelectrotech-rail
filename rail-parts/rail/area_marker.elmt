@@ -1,0 +1,13 @@
+<definition version="0.90" type="element" link_type="simple" width="80" height="20" hotspot_x="40" hotspot_y="10">
+    <uuid uuid="{a7ea111f-9e21-5739-92c2-0d49448604f7}"/>
+    <names>
+        <name lang="en">Area boundary marker</name>
+    </names>
+    <informations>Red dashed boundary piece with an AREA tag; repeat or stretch with drawn lines. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <line x1="-30.0" y1="0.0" x2="30.0" y2="0.0" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:dashed;line-weight:hight;filling:none;color:red" antialias="true"/>
+        <text text="AREA" x="-14.0" y="-4.0" rotation="0.0" font="DejaVu Sans,7.0,-1,5,75,0,0,0,0,0,Bold" color="#d32f2f"/>
+        <terminal uuid="{ee6de414-e6e0-512e-ad4b-37d1caf55eac}" name="W" x="-30.0" y="0.0" orientation="w" type="Generic"/>
+        <terminal uuid="{1f2b1389-156a-5586-bc13-6db19d72422a}" name="E" x="30.0" y="0.0" orientation="e" type="Generic"/>
+    </description>
+</definition>
