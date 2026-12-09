@@ -1,0 +1,14 @@
+<definition version="0.90" type="element" link_type="simple" width="60" height="40" hotspot_x="20" hotspot_y="20">
+    <uuid uuid="{3ee792d6-d82b-5b28-b6ca-9530b8a3d691}"/>
+    <names>
+        <name lang="en">Shove light (NSL)</name>
+    </names>
+    <informations>Lamp + stem + bar (lamp -|), drawn beside the rail. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <ellipse x="-7.5" y="-7.5" width="15.0" height="15.0" style="line-style:normal;line-weight:normal;filling:HTMLRedFirebrick;color:HTMLRedDarkRed" antialias="true"/>
+        <line x1="7.5" y1="0.0" x2="22.5" y2="0.0" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:normal;line-weight:hight;filling:none;color:HTMLRedDarkRed" antialias="true"/>
+        <line x1="22.5" y1="-7.5" x2="22.5" y2="7.5" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:normal;line-weight:hight;filling:none;color:HTMLRedDarkRed" antialias="true"/>
+        <terminal uuid="{8618dade-725b-5b41-b4e1-221ffc39e0cb}" name="1" x="0.0" y="10.0" orientation="s" type="Generic"/>
+        <dynamic_text x="-8.0" y="12.0" z="10" text_width="-1" Halignment="AlignLeft" Valignment="AlignTop" frame="false" rotation="0" keep_visual_rotation="false" text_from="ElementInfo" uuid="{96aaf5a1-82c8-5f75-82ba-36a4e19de0e7}" font="DejaVu Sans,7,-1,5,50,0,0,0,0,0,Regular"><text></text><info_name>label</info_name></dynamic_text>
+    </description>
+</definition>
