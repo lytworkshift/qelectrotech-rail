@@ -186,6 +186,8 @@ class ConductorProperties
 		static QString routingToString(Routing routing);
 		static Routing routingFromString(const QString &routing);
 		static qreal validCornerRadius(qreal radius);
+			/// The largest corner radius a wire takes
+		static constexpr qreal maxCornerRadius() {return 1000;}
 		ConductorProperties withShapeOf(
 				const ConductorProperties &other) const;
 		void applyForEqualAttributes(QList<ConductorProperties> list);

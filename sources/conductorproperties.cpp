@@ -609,12 +609,18 @@ ConductorProperties::Routing ConductorProperties::routingFromString(
 
 /**
 	@brief ConductorProperties::validCornerRadius
-	@param radius : a radius read from a file or the settings
-	@return @p radius, or 0 when it is negative or not a finite number
+	@param radius : a radius read from a file or the settings, or made
+	by dragging a corner
+	@return @p radius to a tenth, as the properties of a wire show it,
+	and at most maxCornerRadius(); 0 when it is negative or not a finite
+	number. A radius the properties can show is never changed by an
+	edit of another field.
 */
 qreal ConductorProperties::validCornerRadius(qreal radius)
 {
-	return (qIsFinite(radius) && radius > 0) ? radius : 0;
+	if (!qIsFinite(radius) || radius <= 0)
+		return 0;
+	return qRound(qMin(radius, maxCornerRadius()) * 10) / 10.0;
 }
 
 /**

@@ -675,8 +675,8 @@ void ConductorPropertiesWidget::addRoutingFields()
 								"a selected track to bend it"));
 
 	m_corner_radius_sb = new QDoubleSpinBox(this);
-	m_corner_radius_sb->setRange(0, 1000);
-	m_corner_radius_sb->setDecimals(0);
+	m_corner_radius_sb->setRange(0, ConductorProperties::maxCornerRadius());
+	m_corner_radius_sb->setDecimals(1);
 	m_corner_radius_sb->setSuffix(tr("px"));
 	m_corner_radius_sb->setSpecialValueText(tr("Square", "corners of a wire"));
 	m_corner_radius_sb->setToolTip(tr("Radius of the curve drawn at each corner "

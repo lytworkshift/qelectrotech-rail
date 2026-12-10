@@ -310,6 +310,17 @@ private slots:
 		QCOMPARE(square.m_routing, ConductorProperties::Routing::Track);
 	}
 
+	void radiusIsWhatThePropertiesShow()
+	{
+			// To a tenth and at most the largest radius, so an edit of
+			// another field never changes the radius the box shows
+		QCOMPARE(ConductorProperties::validCornerRadius(12.25), 12.3);
+		QCOMPARE(ConductorProperties::validCornerRadius(8), 8.0);
+		QCOMPARE(ConductorProperties::validCornerRadius(5000),
+				 ConductorProperties::maxCornerRadius());
+		QCOMPARE(ConductorProperties::validCornerRadius(qInf()), 0.0);
+	}
+
 	void shapeNeverTravelsAlongThePotential()
 	{
 		ConductorProperties track;

@@ -1100,6 +1100,8 @@ void Conductor::handlerMousePressEvent(QetGraphicsHandlerItem *qghi, QGraphicsSc
 		for(QetGraphicsHandlerItem *handler : m_handler_vector)
 			if(handler != qghi)
 				handler->hide();
+		for (QetGraphicsHandlerItem *handler : std::as_const(m_corner_handlers))
+			handler -> hide();
 	}
 }
 
@@ -1320,6 +1322,10 @@ void Conductor::trackHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 void Conductor::trackHandlerReleaseEvent()
 {
 	m_vector_index = -1;
+		//A release with no bend being moved, as after the press of a
+		//double-click, changes nothing
+	if (m_moved_bend < 0)
+		return;
 	m_moved_bend = -1;
 	m_moving_segment = false;
 
@@ -1374,9 +1380,12 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 	if (m_moved_corner < 0 || m_moved_corner >= corners.size())
 		return;
 
-		//Drawn as the user drags, written by the undo step at the end
-	m_properties.m_corner_radius = qRound(WireCorners::radiusForHandle(
-				corners.at(m_moved_corner), mapFromScene(event -> scenePos())));
+		//Drawn as the user drags, written by the undo step at the end.
+		//Whole pixels, and no more than the properties of a wire show
+	const qreal radius = WireCorners::radiusForHandle(
+				corners.at(m_moved_corner), mapFromScene(event -> scenePos()));
+	m_properties.m_corner_radius = ConductorProperties::validCornerRadius(
+				qRound(qMin(radius, ConductorProperties::maxCornerRadius())));
 	segmentsToPath();
 	calculateTextItemPosition();
 	update();
@@ -1399,11 +1408,13 @@ void Conductor::cornerHandlerReleaseEvent()
 	Diagram *dia = diagram();
 	if (dia && after != m_properties_before)
 	{
-		auto *undo = new QPropertyUndoCommand(
-					this, "properties",
-					QVariant::fromValue(m_properties_before),
-					QVariant::fromValue(after));
-		undo -> setText(tr("Resize the curves of a wire", "undo caption"));
+			//In a step of its own, so two drags are two undo steps:
+			//a QPropertyUndoCommand alone merges with the one before
+		auto *undo = new QUndoCommand(
+					tr("Resize the curves of a wire", "undo caption"));
+		new QPropertyUndoCommand(this, "properties",
+					 QVariant::fromValue(m_properties_before),
+					 QVariant::fromValue(after), undo);
 		dia -> undoStack().push(undo);
 	}
 	else
