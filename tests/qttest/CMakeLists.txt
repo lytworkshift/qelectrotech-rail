@@ -1692,6 +1692,7 @@ target_compile_definitions(tst_pdfreproducible PRIVATE
 add_executable(
   tst_wirehops
   tst_wirehops.cpp
+  ${QET_DIR}/sources/wirecorners.cpp
   ${QET_DIR}/sources/wirehops.cpp)
 add_test(NAME tst_wirehops COMMAND tst_wirehops)
 add_dependencies(tst_wirehops qelectrotech)

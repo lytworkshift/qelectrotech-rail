@@ -57,7 +57,8 @@ namespace WireHops
 							 Mode mode);
 	QPainterPath path(const QVector<QPointF> &wire,
 					  const QList<QPointF> &hops,
-					  Mode mode);
+					  Mode mode,
+					  qreal corner_radius = 0);
 }
 
 #endif // WIREHOPS_H

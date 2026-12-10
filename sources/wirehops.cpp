@@ -18,6 +18,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "wirehops.h"
 
+#include "wirecorners.h"
+
+#include <QHash>
 #include <QtMath>
 #include <algorithm>
 
@@ -163,25 +166,41 @@ QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 	@param hops : the points where the wire hops, from WireHops::crossings,
 	in the same coordinates as @a wire
 	@param mode : which wire of a crossing hops
+	@param corner_radius : the radius of the wire's corners
+	(@see WireCorners), 0 for square corners
 	@return the path of the wire, with a half circle at each hop: above a
 	horizontal wire, right of a vertical one. With no hop, the same path
-	as the plain wire.
+	as the plain wire. A hop that falls on the curve of a corner is not
+	drawn.
 */
-QPainterPath WireHops::path(const QVector<QPointF> &wire,
+QPainterPath WireHops::path(const QVector<QPointF> &points,
 							const QList<QPointF> &hops,
-							Mode mode)
+							Mode mode,
+							qreal corner_radius)
 {
 	QPainterPath path;
-	if (wire.isEmpty()) {
+	if (points.isEmpty()) {
 		return path;
+	}
+	const bool rounded = corner_radius > 0;
+	const QVector<QPointF> wire = rounded ? WireCorners::simplified(points)
+										  : points;
+		//The corner drawn at each point of the wire, if any
+	QHash<int, WireCorners::Corner> corners;
+	if (rounded) {
+		for (const auto &corner : WireCorners::corners(wire, corner_radius)) {
+			corners.insert(corner.index, corner);
+		}
 	}
 
 	const bool horizontal = mode == Mode::Horizontal;
 	path.moveTo(wire.first());
 	for (int i = 0 ; i < wire.size() - 1 ; ++i)
 	{
-		const QPointF a = wire.at(i);
-		const QPointF b = wire.at(i + 1);
+		const QPointF a = corners.contains(i) ? corners.value(i).out
+											  : wire.at(i);
+		const QPointF b = corners.contains(i + 1) ? corners.value(i + 1).in
+												  : wire.at(i + 1);
 		const bool hops_here = mode != Mode::None
 				&& (horizontal ? isHorizontal(a, b) : isVertical(a, b));
 
@@ -206,6 +225,9 @@ QPainterPath WireHops::path(const QVector<QPointF> &wire,
 			}
 		}
 		path.lineTo(b);
+		if (corners.contains(i + 1)) {
+			WireCorners::addCorner(path, corners.value(i + 1));
+		}
 	}
 	return path;
 }
