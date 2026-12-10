@@ -369,6 +369,13 @@ QList<QPair<QString, QString>> ConductorProperties::attributes() const
 	QString conductor_style = writeStyle();
 	if (!conductor_style.isEmpty())
 		add("style", conductor_style);
+		//Only written when set: a project with none of these is saved
+		//exactly as before, and an older version draws the wire with
+		//square corners from terminal to terminal
+	if (m_routing != Routing::Orthogonal)
+		add("routing", routingToString(m_routing));
+	if (m_corner_radius > 0)
+		add("corner_radius", QString::number(m_corner_radius));
 	return a;
 }
 
@@ -438,6 +445,8 @@ void ConductorProperties::fromXml(QDomElement &e)
 	m_definition_mark_at = e.attribute("definition_mark_at", QStringLiteral("-1")).toDouble();
 	m_definition_mark_hides_text = e.attribute("definition_mark_hides_text").toInt();
 	m_block_global_overwrite = e.attribute("block_global_overwrite") == QLatin1String("true");
+	m_routing            = routingFromString(e.attribute("routing"));
+	m_corner_radius      = validCornerRadius(e.attribute("corner_radius").toDouble());
 	if (!qIsFinite(m_definition_mark_at) || m_definition_mark_at > 1) m_definition_mark_at = -1;
 
 	QMetaEnum me = QMetaEnum::fromType<Qt::Alignment>();
@@ -491,6 +500,8 @@ void ConductorProperties::toSettings(QSettings &settings, const QString &prefix)
 	settings.setValue(prefix + "horizrotatetext", QString::number(horiz_rotate_text));
 	settings.setValue(prefix + "definition_mark", m_definition_mark);
 	settings.setValue(prefix + "definition_mark_hides_text", m_definition_mark_hides_text);
+	settings.setValue(prefix + "routing", routingToString(m_routing));
+	settings.setValue(prefix + "corner_radius", m_corner_radius);
 
 	QMetaEnum me = QMetaEnum::fromType<Qt::Alignment>();
 	settings.setValue(prefix + "horizontal-alignment", me.valueToKey(m_horizontal_alignment));
@@ -549,6 +560,8 @@ void ConductorProperties::fromSettings(QSettings &settings, const QString &prefi
 	horiz_rotate_text    = settings.value((prefix + "horizrotatetext"), "0").toDouble();
 	m_definition_mark    = settings.value(prefix + "definition_mark", false).toBool();
 	m_definition_mark_hides_text = settings.value(prefix + "definition_mark_hides_text", false).toBool();
+	m_routing            = routingFromString(settings.value(prefix + "routing").toString());
+	m_corner_radius      = validCornerRadius(settings.value(prefix + "corner_radius", 0).toDouble());
 
 	QMetaEnum me = QMetaEnum::fromType<Qt::Alignment>();
 	m_horizontal_alignment = Qt::Alignment(me.keyToValue(settings.value(prefix + "horizontal-alignment", "AlignBottom").toString().toStdString().data()));
@@ -568,6 +581,40 @@ QString ConductorProperties::typeToString(ConductorType t)
 		case Multi:  return("multi");
 	}
 	return QString();
+}
+
+/**
+	@brief ConductorProperties::routingToString
+	@param routing
+	@return the name a project file gives @p routing
+*/
+QString ConductorProperties::routingToString(Routing routing)
+{
+	return routing == Routing::Track ? QStringLiteral("track")
+					 : QStringLiteral("orthogonal");
+}
+
+/**
+	@brief ConductorProperties::routingFromString
+	@param routing : a name routingToString() gives
+	@return the routing named @p routing; Orthogonal for any other name,
+	as for a file written before the routing existed
+*/
+ConductorProperties::Routing ConductorProperties::routingFromString(
+		const QString &routing)
+{
+	return routing == QLatin1String("track") ? Routing::Track
+						 : Routing::Orthogonal;
+}
+
+/**
+	@brief ConductorProperties::validCornerRadius
+	@param radius : a radius read from a file or the settings
+	@return @p radius, or 0 when it is negative or not a finite number
+*/
+qreal ConductorProperties::validCornerRadius(qreal radius)
+{
+	return (qIsFinite(radius) && radius > 0) ? radius : 0;
 }
 
 /**
@@ -639,6 +686,8 @@ void ConductorProperties::applyForEqualAttributes(QList<ConductorProperties> lis
 		m_definition_mark    = cp.m_definition_mark;
 		m_definition_mark_at = cp.m_definition_mark_at;
 		m_definition_mark_hides_text = cp.m_definition_mark_hides_text;
+		m_routing            = cp.m_routing;
+		m_corner_radius      = cp.m_corner_radius;
 
 		return;
 	}
@@ -963,6 +1012,28 @@ void ConductorProperties::applyForEqualAttributes(QList<ConductorProperties> lis
 	if (equal)
 		m_vertical_alignment = align_value;
 	equal = true;
+
+		//Routing
+	const Routing routing_value = clist.first().m_routing;
+	for(const ConductorProperties &cp : clist)
+	{
+		if (cp.m_routing != routing_value)
+			equal = false;
+	}
+	if (equal)
+		m_routing = routing_value;
+	equal = true;
+
+		//Corner radius
+	d_value = clist.first().m_corner_radius;
+	for(const ConductorProperties &cp : clist)
+	{
+		if (cp.m_corner_radius != d_value)
+			equal = false;
+	}
+	if (equal)
+		m_corner_radius = d_value;
+	equal = true;
 }
 
 /**
@@ -1023,6 +1094,8 @@ void ConductorProperties::applyChanges(const ConductorProperties &before,
 	take(m_definition_mark,      before.m_definition_mark,      after.m_definition_mark);
 	take(m_definition_mark_at,  before.m_definition_mark_at,  after.m_definition_mark_at);
 	take(m_definition_mark_hides_text, before.m_definition_mark_hides_text, after.m_definition_mark_hides_text);
+	take(m_routing,              before.m_routing,              after.m_routing);
+	take(m_corner_radius,        before.m_corner_radius,        after.m_corner_radius);
 
 		//Single-line symbols, one by one
 	SingleLineProperties slp_before = before.singleLineProperties;
@@ -1220,7 +1293,9 @@ bool ConductorProperties::operator==(const ConductorProperties &other) const
 		other.m_definition_mark == m_definition_mark &&\
 		other.m_definition_mark_at == m_definition_mark_at &&\
 		other.m_definition_mark_hides_text == m_definition_mark_hides_text &&\
-		other.m_block_global_overwrite == m_block_global_overwrite
+		other.m_block_global_overwrite == m_block_global_overwrite &&\
+		other.m_routing == m_routing &&\
+		other.m_corner_radius == m_corner_radius
 	);
 }
 

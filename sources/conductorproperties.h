@@ -159,6 +159,21 @@ class ConductorProperties
 			/// Lengths of the dashes, used only when enabled
 		ConductorDashPattern m_dash_pattern;
 
+			/**
+				@brief The Routing enum
+				How a conductor runs between its terminals.
+				Orthogonal: horizontal and vertical segments, as every
+				conductor made before this existed.
+				Track: straight lines at any angle, from one terminal
+				through the bends the user puts on it to the other, the
+				way the tracks of a rail yard are drawn.
+			*/
+		enum class Routing { Orthogonal, Track };
+		Routing m_routing = Routing::Orthogonal;
+			/// Radius of the curve drawn in place of each corner, in
+			/// drawing units; 0 keeps the corners square
+		qreal m_corner_radius = 0;
+
 		SingleLineProperties singleLineProperties;
 
 		// methods
@@ -168,6 +183,9 @@ class ConductorProperties
 		void toSettings(QSettings &, const QString & = QString()) const;
 		void fromSettings(QSettings &, const QString & = QString());
 		static QString typeToString(ConductorType);
+		static QString routingToString(Routing routing);
+		static Routing routingFromString(const QString &routing);
+		static qreal validCornerRadius(qreal radius);
 		void applyForEqualAttributes(QList<ConductorProperties> list);
 		bool followDrawingStandard(bool iec);
 		void applyChanges(const ConductorProperties &before,
