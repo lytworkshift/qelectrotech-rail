@@ -23,6 +23,9 @@
 #include <properties/potentialtypes.h>
 
 #include <QWidget>
+
+class QComboBox;
+class QDoubleSpinBox;
 class QTextOrientationSpinBoxWidget;
 class QComboBox;
 class QPushButton;
@@ -106,6 +109,11 @@ class ConductorPropertiesWidget : public QWidget
 			/// Pixels per millimetre of the project when the width is in mm
 		qreal m_px_per_mm = 0;
 		QComboBox *m_cond_size_presets = nullptr;
+			/// How the wire runs, and the radius of its corners
+			/// (@see ConductorProperties::Routing)
+		QComboBox *m_routing_cb = nullptr;
+		QDoubleSpinBox *m_corner_radius_sb = nullptr;
+		void addRoutingFields();
 		void setSizeInMm(qreal px_per_mm);
 		void showCondSize(qreal px);
 		qreal condSizePx() const;

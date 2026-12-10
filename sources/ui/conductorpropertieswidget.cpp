@@ -30,10 +30,12 @@
 
 #include <QCoreApplication>
 #include <QCompleter>
+#include <QDoubleSpinBox>
 #include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QLabel>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
@@ -134,6 +136,9 @@ void ConductorPropertiesWidget::setProperties(
 	ui->m_verti_cb->setCurrentIndex(m_properties.m_vertical_alignment == Qt::AlignLeft? 0 : 1);
 	m_verti_select -> setValue (m_properties.verti_rotate_text);
 	m_horiz_select -> setValue (m_properties.horiz_rotate_text);
+	m_routing_cb->setCurrentIndex(m_routing_cb->findData(
+			m_properties.m_routing == ConductorProperties::Routing::Track));
+	m_corner_radius_sb->setValue(m_properties.m_corner_radius);
 
 	setConductorType(m_properties.type);
 	updatePreview(false);
@@ -243,6 +248,10 @@ ConductorProperties ConductorPropertiesWidget::properties() const
 	properties_.singleLineProperties.hasNeutral = ui -> m_neutral_cb -> isChecked();
 	properties_.singleLineProperties.is_pen     = ui -> m_pen_cb -> isChecked();
 	properties_.singleLineProperties.setPhasesCount(ui -> m_phase_cb -> isChecked() ? ui -> m_phase_sb -> value() : 0);
+	properties_.m_routing = m_routing_cb->currentData().toBool()
+			? ConductorProperties::Routing::Track
+			: ConductorProperties::Routing::Orthogonal;
+	properties_.m_corner_radius = m_corner_radius_sb->value();
 
 	return properties_;
 }
@@ -595,6 +604,7 @@ void ConductorPropertiesWidget::initWidget()
 	ui -> m_line_style_cb -> addItem(tr("Dots and dashes", "conductor style: dashed and dotted line"), QPen(Qt::DashDotLine));
 
 	ui -> m_update_preview_pb -> setHidden(true);
+	addRoutingFields();
 
 		//ISO 128-20 line widths, offered when the width is in mm
 	m_cond_size_presets = LineWidthBox::addPresets(ui->m_cond_size_sb, this);
@@ -643,6 +653,41 @@ void ConductorPropertiesWidget::initWidget()
 	ui->m_cable_le->setDisabled(true);
 	ui->m_bus_le->setDisabled(true);
 #endif
+}
+
+/**
+	@brief ConductorPropertiesWidget::addRoutingFields
+	Add, under the size of the line, how the wire runs and the radius of
+	its corners
+*/
+void ConductorPropertiesWidget::addRoutingFields()
+{
+	auto *grid = qobject_cast<QGridLayout *>(
+				ui->m_cond_size_sb->parentWidget()->layout());
+	if (!grid)
+		return;
+
+	m_routing_cb = new QComboBox(this);
+	m_routing_cb->addItem(tr("Horizontal and vertical", "wire routing"), false);
+	m_routing_cb->addItem(tr("Track (free angle)", "wire routing"), true);
+	m_routing_cb->setToolTip(tr("A track runs straight at any angle between "
+								"its terminals; drag the green handles of "
+								"a selected track to bend it"));
+
+	m_corner_radius_sb = new QDoubleSpinBox(this);
+	m_corner_radius_sb->setRange(0, 1000);
+	m_corner_radius_sb->setDecimals(0);
+	m_corner_radius_sb->setSuffix(tr("px"));
+	m_corner_radius_sb->setSpecialValueText(tr("Square", "corners of a wire"));
+	m_corner_radius_sb->setToolTip(tr("Radius of the curve drawn at each corner "
+									  "of the wire; drag the pink handles of a "
+									  "selected wire to change it"));
+
+	const int row = grid->rowCount();
+	grid->addWidget(new QLabel(tr("Routing:"), this), row, 0);
+	grid->addWidget(m_routing_cb, row, 1);
+	grid->addWidget(new QLabel(tr("Corner curves:"), this), row + 1, 0);
+	grid->addWidget(m_corner_radius_sb, row + 1, 1);
 }
 
 /**
