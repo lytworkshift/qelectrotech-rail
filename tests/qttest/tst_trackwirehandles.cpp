@@ -1,0 +1,288 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#include "ElementsCollection/elementslocation.h"
+#include "ElementsCollection/xmlelementcollection.h"
+#include "conductorproperties.h"
+#include "diagram.h"
+#include "factory/elementfactory.h"
+#include "qetapptest.h"
+#include "qetgraphicsitem/conductor.h"
+#include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/terminal.h"
+#include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
+#include "qetproject.h"
+#include <QDomDocument>
+#include <QGraphicsSceneMouseEvent>
+#include <QUndoStack>
+#include <QtTest>
+
+/**
+	The handles of a track wire and of curved corners, dragged with the
+	mouse: a bend made in the middle of a straight part, moved, taken away
+	when dragged back in line, and the radius of the curves, each one undo
+	step.
+*/
+class tst_trackwirehandles : public QObject
+{
+	Q_OBJECT
+
+	QETProject *m_project = nullptr;
+	Diagram *m_diagram = nullptr;
+	Conductor *m_wire = nullptr;
+
+	static Element *symbol(Diagram *diagram, const QPointF &pos)
+	{
+		auto *collection = diagram->project()->embeddedElementCollection();
+		const QString name = QStringLiteral("test_simple");
+		if (!collection->exist(QStringLiteral("import/%1.elmt").arg(name))) {
+			QDomDocument definition;
+			definition.setContent(
+				QString(R"(<definition type="element" link_type="simple" uuid="%1" width="20" height="40" hotspot_x="10" hotspot_y="20">
+<names><name lang="en">Test</name></names>
+<description><line x1="0" y1="-10" x2="0" y2="10"/>
+<terminal x="0" y="-20" orientation="n" uuid="%2"/><terminal x="0" y="20" orientation="s" uuid="%3"/>
+</description></definition>)")
+					.arg(QUuid::createUuid().toString(), QUuid::createUuid().toString(),
+						 QUuid::createUuid().toString()));
+			if (!collection->addElementDefinition(QStringLiteral("import"), name,
+												  definition.documentElement()))
+				return nullptr;
+		}
+		int state = 0;
+		Element *element = ElementFactory::Instance()->createElement(
+			ElementsLocation(QStringLiteral("embed://import/%1.elmt").arg(name),
+							 diagram->project()),
+			nullptr, &state);
+		if (state || !element) return nullptr;
+		diagram->addItem(element);
+		element->setPos(pos);
+		return element;
+	}
+
+	static Terminal *top(Element *element)
+	{
+		Terminal *found = element->terminals().value(0);
+		for (Terminal *t : element->terminals())
+			if (t->scenePos().y() < found->scenePos().y()) found = t;
+		return found;
+	}
+
+	static void mouse(QGraphicsScene *scene, QGraphicsItem *item, QEvent::Type type,
+					  const QPointF &pos)
+	{
+		QGraphicsSceneMouseEvent event(type);
+		event.setScenePos(pos);
+		event.setPos(item->mapFromScene(pos));
+		event.setButton(Qt::LeftButton);
+		event.setButtons(type == QEvent::GraphicsSceneMouseRelease ? Qt::NoButton
+																	 : Qt::LeftButton);
+		scene->sendEvent(item, &event);
+	}
+
+		/// The handle of the wire standing at @p pos, in the scene
+	QetGraphicsHandlerItem *handlerAt(const QPointF &pos) const
+	{
+		for (QGraphicsItem *item : m_diagram->items())
+			if (auto *handler = dynamic_cast<QetGraphicsHandlerItem *>(item))
+				if (handler->isVisible()
+						&& QLineF(handler->scenePos(), pos).length() < 0.5)
+					return handler;
+		return nullptr;
+	}
+
+		/// Drag the handle at @p from to @p to, as the user does
+	bool drag(const QPointF &from, const QPointF &to)
+	{
+		QetGraphicsHandlerItem *handler = handlerAt(from);
+		if (!handler)
+			return false;
+		mouse(m_diagram, handler, QEvent::GraphicsSceneMousePress, from);
+		mouse(m_diagram, handler, QEvent::GraphicsSceneMouseMove, to);
+		mouse(m_diagram, handler, QEvent::GraphicsSceneMouseRelease, to);
+		return true;
+	}
+
+	QPointF scene(const QPointF &local) const { return m_wire->mapToScene(local); }
+
+	void setShape(ConductorProperties::Routing routing, qreal radius)
+	{
+		ConductorProperties properties = m_wire->properties();
+		properties.m_routing = routing;
+		properties.m_corner_radius = radius;
+		m_wire->setProperties(properties);
+	}
+
+private slots:
+	void initTestCase() { QETProject::setBackupEnabled(false); }
+
+	void init()
+	{
+		m_project = new QETProject();
+		m_diagram = m_project->addNewDiagram();
+		Element *k1 = symbol(m_diagram, {100, 300});
+		Element *k2 = symbol(m_diagram, {400, 100});
+		QVERIFY(k1 && k2);
+		m_wire = new Conductor(top(k1), top(k2));
+		m_diagram->addItem(m_wire);
+	}
+
+	void cleanup()
+	{
+		delete m_project;
+		m_project = nullptr;
+	}
+
+		//A square wire with no curve shows no handle of curves
+	void squareWireLooksAsBefore()
+	{
+		m_wire->setSelected(true);
+		QVERIFY(m_wire->cornerHandlerPoints().isEmpty());
+		QVERIFY(!m_wire->isTrack());
+	}
+
+		//The handle in the middle of the straight track makes a bend
+	void bendMadeMovedAndUndone()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+		QVERIFY(m_wire->trackBends().isEmpty());
+		const QVector<QPointF> handles = m_wire->handlerPoints();
+		QCOMPARE(handles.size(), 1);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+		const QPointF bend(400, 300);
+		QVERIFY(drag(scene(handles.first()), bend));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		QCOMPARE(stack.count(), steps + 1);
+
+			//The bend, then the middle of each of the two parts
+		QCOMPARE(m_wire->handlerPoints().size(), 3);
+		QCOMPARE(scene(m_wire->handlerPoints().first()), bend);
+
+			//Moved again: one more step
+		const QPointF moved(380, 280);
+		QVERIFY(drag(bend, moved));
+		QCOMPARE(scene(m_wire->handlerPoints().first()), moved);
+		QCOMPARE(stack.count(), steps + 2);
+
+		stack.undo();
+		QCOMPARE(scene(m_wire->handlerPoints().first()), bend);
+		stack.undo();
+		QVERIFY(m_wire->trackBends().isEmpty());
+		stack.redo();
+		QCOMPARE(m_wire->trackBends().count(), 1);
+	}
+
+		//A bend dragged back on the line between its neighbours goes
+	void bendInLineGoes()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+		const QPointF middle = scene(m_wire->handlerPoints().first());
+		QVERIFY(drag(middle, QPointF(400, 300)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+
+		const QPointF start = m_wire->terminal1->dockConductor();
+		const QPointF end = m_wire->terminal2->dockConductor();
+			//On the grid and on the line from one end to the other
+		const QPointF on_line = start + (end - start) * 0.5;
+		QVERIFY(drag(QPointF(400, 300), on_line));
+		QVERIFY(m_wire->trackBends().isEmpty());
+	}
+
+		//A release with no press first changes nothing
+	void releaseAloneChangesNothing()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(400, 300)));
+		const int steps = m_diagram->undoStack().count();
+		QetGraphicsHandlerItem *handler = handlerAt(QPointF(400, 300));
+		QVERIFY(handler);
+		mouse(m_diagram, handler, QEvent::GraphicsSceneMouseRelease, QPointF(400, 300));
+		QCOMPARE(m_diagram->undoStack().count(), steps);
+		QCOMPARE(m_wire->trackBends().count(), 1);
+	}
+
+		//The handle inside a corner gives the curves their radius
+	void cornerDragsAreUndoneOneByOne()
+	{
+			//Square, the path runs through the corners themselves
+		QVector<QPointF> vertices;
+		const QPainterPath square = m_wire->path();
+		for (int i = 0; i < square.elementCount(); ++i)
+			vertices << scene(square.elementAt(i));
+
+		setShape(ConductorProperties::Routing::Orthogonal, 10);
+		m_wire->setSelected(true);
+		QVector<QPointF> corners = m_wire->cornerHandlerPoints();
+		QVERIFY(!corners.isEmpty());
+		QPointF from = scene(corners.first());
+		QPointF corner = vertices.first();
+		for (const QPointF &p : vertices)
+			if (QLineF(p, from).length() < QLineF(corner, from).length())
+				corner = p;
+			//Further into the corner, the curve is wider
+		const QPointF inward = from - corner;
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+		QVERIFY(drag(from, from + inward));
+		const qreal first = m_wire->properties().m_corner_radius;
+		QVERIFY(first > 10);
+		QCOMPARE(stack.count(), steps + 1);
+
+		from = scene(m_wire->cornerHandlerPoints().first());
+		QVERIFY(drag(from, from + inward));
+		const qreal second = m_wire->properties().m_corner_radius;
+		QVERIFY(second > first);
+		QCOMPARE(stack.count(), steps + 2);
+
+		stack.undo();
+		QCOMPARE(m_wire->properties().m_corner_radius, first);
+		stack.undo();
+		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
+	}
+
+		//Saved and read back, a track keeps its bends and draws the same
+	void trackComesBackFromXml()
+	{
+		setShape(ConductorProperties::Routing::Track, 8);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(400, 300)));
+		const QPainterPath drawn = m_wire->path();
+
+		QDomDocument document;
+		QHash<Terminal *, int> table;
+		const QDomElement saved = m_wire->toXml(document, table);
+		QCOMPARE(saved.elementsByTagName(QStringLiteral("segment")).size(), 0);
+		QCOMPARE(saved.elementsByTagName(QStringLiteral("trackbend")).size(), 1);
+
+		auto *read = new Conductor(m_wire->terminal1, m_wire->terminal2);
+		m_diagram->addItem(read);
+		QDomElement element = saved;
+		QVERIFY(read->fromXml(element));
+		QVERIFY(read->isTrack());
+		QCOMPARE(read->trackBends(), m_wire->trackBends());
+		QCOMPARE(read->path(), drawn);
+	}
+};
+
+QET_APP_TEST_MAIN(tst_trackwirehandles)
+#include "tst_trackwirehandles.moc"

@@ -1077,6 +1077,11 @@ qet_add_app_test(tst_potentialchoices tst_potentialchoices.cpp)
 # A double-click on the middle of a wire opens its properties.
 qet_add_app_test(tst_wiredoubleclick tst_wiredoubleclick.cpp)
 
+# The handles of a track wire and of curved corners, dragged with the mouse:
+# a bend made, moved and taken away, the radius of the curves, each one undo
+# step, and a track wire read back from its XML.
+qet_add_app_test(tst_trackwirehandles tst_trackwirehandles.cpp)
+
 # Blocking a global overwrite: the checkbox of the conductor properties
 # dialog marks one wire, which an edit of the whole potential leaves alone.
 qet_add_app_test(tst_conductorblockoverwrite tst_conductorblockoverwrite.cpp)
