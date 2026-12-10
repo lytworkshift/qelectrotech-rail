@@ -1701,6 +1701,28 @@ target_link_libraries(tst_wirehops PRIVATE Qt::Test Qt::Gui)
 target_compile_definitions(tst_wirehops PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 
+# Track wires and curves at the corners of a wire: the geometry in
+# wirecorners.cpp and trackbends.cpp, the properties, and through the real
+# binary, that --resave keeps a track wire and adds nothing to a project
+# without one.
+add_executable(
+  tst_trackwires
+  tst_trackwires.cpp
+  ${QET_DIR}/sources/wirecorners.cpp
+  ${QET_DIR}/sources/trackbends.cpp
+  ${QET_DIR}/sources/wirehops.cpp
+  ${QET_DIR}/sources/conductordashpattern.cpp
+  ${QET_DIR}/sources/conductorproperties.cpp
+  ${QET_DIR}/sources/qet.cpp
+  ${QET_DIR}/sources/qeticons.cpp
+  ${QET_DIR}/sources/shortcutmanager.cpp)
+add_test(NAME tst_trackwires COMMAND tst_trackwires)
+add_dependencies(tst_trackwires qelectrotech)
+target_include_directories(tst_trackwires PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_trackwires PRIVATE Qt::Test Qt::Widgets Qt::Xml pugixml::pugixml)
+target_compile_definitions(tst_trackwires PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+
 # Project origin (which corner columns and rows are counted from): the
 # names and directions in projectorigin.cpp, and through the real binary,
 # that --resave keeps the setting and adds none to a project without it.

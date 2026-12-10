@@ -185,6 +185,34 @@ class ChangeConductorCommand : public QUndoCommand {
 };
 
 /**
+	@brief The ChangeTrackBendsCommand class
+	This command moves, adds or takes away bends of a track wire
+	(@see TrackBends).
+*/
+class ChangeTrackBendsCommand : public QUndoCommand
+{
+	public:
+		ChangeTrackBendsCommand(Conductor *conductor,
+								const TrackBends &old_bends,
+								const TrackBends &new_bends,
+								QUndoCommand *parent = nullptr);
+		void undo() override;
+		void redo() override;
+		void setConductorTextItemMove(const QPointF &pos_before,
+									  const QPointF &pos_after);
+
+	private:
+		Conductor *m_conductor;
+		TrackBends m_old_bends;
+		TrackBends m_new_bends;
+		QPointF m_text_pos_before;
+		QPointF m_text_pos_after;
+			/// The bends are already where the user put them
+		bool m_first_redo = true;
+		Diagram *m_diagram;
+};
+
+/**
 	@brief The ResetConductorCommand class
 	This command resets conductor paths.
 */
