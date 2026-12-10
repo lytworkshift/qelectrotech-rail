@@ -167,28 +167,47 @@ QPainterPath WireCorners::path(const QVector<QPointF> &wire, qreal radius)
 	return path;
 }
 
+namespace {
+	/**
+		@return how far the handle of @p corner moves for one unit of
+		radius. On the curve, that is how far the curve leaves the
+		corner, which is next to nothing on a track bending a little:
+		the handle is kept moving at least a quarter of the radius, so
+		the curve of a gentle bend is as easy to size as a square one.
+	*/
+	qreal handleTravel(const WireCorners::Corner &corner)
+	{
+		return qMax(1 / qSin(corner.angle / 2) - 1, 0.25);
+	}
+}
+
 /**
 	@brief WireCorners::handle
+	@param corner
+	@param gap : distance from the curve to the handle, at least handle_gap
 	@return where the handle resizing @p corner stands: on the bisector of
-	the corner, handle_gap inside the curve
+	the corner, @p gap inside the curve, or further on a gentle bend
+	(@see handleTravel)
 */
-QPointF WireCorners::handle(const Corner &corner)
+QPointF WireCorners::handle(const Corner &corner, qreal gap)
 {
-	const qreal to_curve = corner.radius / qSin(corner.angle / 2)
-			- corner.radius;
-	return corner.point + corner.bisector * (to_curve + handle_gap);
+	return corner.point + corner.bisector
+			* (corner.radius * handleTravel(corner) + qMax(gap, handle_gap));
 }
 
 /**
 	@brief WireCorners::radiusForHandle
+	@param corner
+	@param handle : where the handle is dragged
+	@param gap : the gap handle() was given
 	@return the radius that brings the handle of @p corner to @p handle,
 	or as near as it can along the bisector of the corner: 0 when the
 	handle is at the corner or outside it
 */
-qreal WireCorners::radiusForHandle(const Corner &corner, const QPointF &handle)
+qreal WireCorners::radiusForHandle(const Corner &corner, const QPointF &handle,
+								   qreal gap)
 {
 	const qreal along = QPointF::dotProduct(handle - corner.point,
 											corner.bisector);
-	const qreal to_curve = qMax(0.0, along - handle_gap);
-	return to_curve / (1 / qSin(corner.angle / 2) - 1);
+	return qMax(0.0, along - qMax(gap, handle_gap)) / handleTravel(corner);
 }

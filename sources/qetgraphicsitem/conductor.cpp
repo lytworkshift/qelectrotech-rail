@@ -1256,8 +1256,24 @@ QVector<QPointF> Conductor::cornerHandlerPoints() const
 	const QVector<QPointF> wire = WireCorners::simplified(
 				QVector<QPointF>(points.begin(), points.end()));
 	for (const auto &corner : WireCorners::corners(wire, m_properties.m_corner_radius))
-		handles.append(WireCorners::handle(corner));
+		handles.append(WireCorners::handle(corner, cornerHandleGap()));
 	return handles;
+}
+
+/**
+	@brief Conductor::cornerHandleGap
+	@return the distance from a curve to the handle resizing it: a handle
+	and a half on the screen, whatever the zoom, so it stays clear of the
+	handle of a bend of a track at the same corner
+*/
+qreal Conductor::cornerHandleGap() const
+{
+	qreal zoom = 1;
+	if (diagram() && !diagram() -> views().isEmpty())
+		zoom = diagram() -> views().constFirst() -> transform().m11();
+	const qreal handle_size = QETUtils::graphicsHandlerSize(
+				const_cast<Conductor *>(this));
+	return qMax(WireCorners::handle_gap, 1.5 * handle_size / qMax(zoom, 0.01));
 }
 
 /**
@@ -1383,7 +1399,8 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 		//Drawn as the user drags, written by the undo step at the end.
 		//Whole pixels, and no more than the properties of a wire show
 	const qreal radius = WireCorners::radiusForHandle(
-				corners.at(m_moved_corner), mapFromScene(event -> scenePos()));
+				corners.at(m_moved_corner), mapFromScene(event -> scenePos()),
+				cornerHandleGap());
 	m_properties.m_corner_radius = ConductorProperties::validCornerRadius(
 				qRound(qMin(radius, ConductorProperties::maxCornerRadius())));
 	segmentsToPath();
@@ -1393,7 +1410,8 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 	const QList<WireCorners::Corner> resized = WireCorners::corners(
 				wire, m_properties.m_corner_radius);
 	if (m_moved_corner < resized.size())
-		qghi -> setPos(mapToScene(WireCorners::handle(resized.at(m_moved_corner))));
+		qghi -> setPos(mapToScene(WireCorners::handle(
+					resized.at(m_moved_corner), cornerHandleGap())));
 }
 
 /**

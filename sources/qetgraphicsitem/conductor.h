@@ -349,6 +349,7 @@ class Conductor : public QGraphicsObject
 		void segmentsToPath();
 		void generateTrackPath();
 		bool showsCornerHandlers() const;
+		qreal cornerHandleGap() const;
 		void saveProfile(bool = true);
 		void generateConductorPath(const QPointF &, Qet::Orientation, const QPointF &, Qet::Orientation);
 		void updateConductorPath(const QPointF &, Qet::Orientation, const QPointF &, Qet::Orientation);

@@ -57,16 +57,18 @@ namespace WireCorners
 		QPointF bisector;
 	};
 
-		/// Distance from the curve to the handle that resizes it, in scene
-		/// units, so the handle is not over the wire when the radius is 0
+		/// Smallest distance from the curve to the handle that resizes it,
+		/// in scene units, so the handle is not over the wire when the
+		/// radius is 0
 	constexpr qreal handle_gap = 6.0;
 
 	QVector<QPointF> simplified(const QVector<QPointF> &wire);
 	QList<Corner> corners(const QVector<QPointF> &wire, qreal radius);
 	void addCorner(QPainterPath &path, const Corner &corner);
 	QPainterPath path(const QVector<QPointF> &wire, qreal radius);
-	QPointF handle(const Corner &corner);
-	qreal radiusForHandle(const Corner &corner, const QPointF &handle);
+	QPointF handle(const Corner &corner, qreal gap = handle_gap);
+	qreal radiusForHandle(const Corner &corner, const QPointF &handle,
+						  qreal gap = handle_gap);
 }
 
 #endif // WIRECORNERS_H

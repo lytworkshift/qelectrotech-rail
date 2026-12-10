@@ -165,6 +165,24 @@ private slots:
 		QCOMPARE(WireCorners::radiusForHandle(corner, QPointF(120, -20)), 0.0);
 	}
 
+	void handleStaysClearOfAShallowBend()
+	{
+			// A track bending 30 degrees: the curve hardly leaves the
+			// corner, the handle stands well inside it all the same
+		const QVector<QPointF> wire{{0, 0}, {100, 0}, {186.6, 50}};
+		const WireCorners::Corner corner = WireCorners::corners(wire, 40).first();
+		const qreal to_curve = 40 / qSin(corner.angle / 2) - 40;
+		QVERIFY(to_curve < 2);
+		const QPointF handle = WireCorners::handle(corner, 20);
+		QVERIFY(QLineF(corner.point, handle).length() > to_curve + 20);
+		QVERIFY(qAbs(WireCorners::radiusForHandle(corner, handle, 20) - 40) < 1e-3);
+			// Dragged 10 further in, the radius grows by 40, not by 280
+		const QPointF further = handle + corner.bisector * 10;
+		QVERIFY(qAbs(WireCorners::radiusForHandle(corner, further, 20) - 80) < 1e-3);
+			// Never nearer than handle_gap
+		QCOMPARE(WireCorners::handle(corner, 1), WireCorners::handle(corner));
+	}
+
 	void hopsAndCurvesTogether()
 	{
 		const QVector<QPointF> wire{{0, 0}, {100, 0}, {100, 50}};
