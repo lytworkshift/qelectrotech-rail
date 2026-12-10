@@ -32,6 +32,7 @@ class PartTerminal : public CustomElementGraphicPart
 	Q_OBJECT
 
 	Q_PROPERTY(Qet::Orientation orientation READ orientation WRITE setOrientation)
+	Q_PROPERTY(qreal angle READ angle WRITE setAngle)
 	Q_PROPERTY(QString terminal_name READ terminalName WRITE setTerminalName)
 	Q_PROPERTY(TerminalData::Type terminal_type READ terminalType WRITE setTerminalType)
 	Q_PROPERTY(bool show_name READ showName WRITE setShowName)
@@ -95,6 +96,9 @@ class PartTerminal : public CustomElementGraphicPart
 
 		Qet::Orientation orientation() const {return d -> m_orientation;}
 		void setOrientation(Qet::Orientation ori);
+			/// @see TerminalData::m_angle
+		qreal angle() const {return d -> m_angle;}
+		void setAngle(qreal angle);
 
 		void  setRotation(qreal angle);
 		qreal rotation() const;

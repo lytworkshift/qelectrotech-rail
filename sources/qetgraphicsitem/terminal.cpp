@@ -93,12 +93,17 @@ void Terminal::init()
 {
 		//Calculate the docking point of the element
 		//m_pos of d is the docking point of conductor
+		//A terminal with an angle points that way (@see TerminalData::m_angle)
 	dock_elmt_ = d->m_pos;
-	switch(d->m_orientation) {
-		case Qet::North: dock_elmt_ += QPointF(0, Terminal::terminalSize);  break;
-		case Qet::East : dock_elmt_ += QPointF(-Terminal::terminalSize, 0); break;
-		case Qet::West : dock_elmt_ += QPointF(Terminal::terminalSize, 0);  break;
-		case Qet::South: dock_elmt_ += QPointF(0, -Terminal::terminalSize); break;
+	if (d->m_angle >= 0) {
+		dock_elmt_ -= d->outward() * Terminal::terminalSize;
+	} else {
+		switch(d->m_orientation) {
+			case Qet::North: dock_elmt_ += QPointF(0, Terminal::terminalSize);  break;
+			case Qet::East : dock_elmt_ += QPointF(-Terminal::terminalSize, 0); break;
+			case Qet::West : dock_elmt_ += QPointF(Terminal::terminalSize, 0);  break;
+			case Qet::South: dock_elmt_ += QPointF(0, -Terminal::terminalSize); break;
+		}
 	}
 
 		//Calculate the bounding rect

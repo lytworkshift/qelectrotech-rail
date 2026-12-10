@@ -1723,6 +1723,23 @@ target_link_libraries(tst_trackwires PRIVATE Qt::Test Qt::Widgets Qt::Xml pugixm
 target_compile_definitions(tst_trackwires PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 
+# The angle of a terminal in a symbol's definition, for a terminal
+# pointing between north, east, south and west (the leg of a turnout).
+add_executable(
+  tst_terminalangle
+  tst_terminalangle.cpp
+  ${QET_DIR}/sources/properties/terminaldata.cpp
+  ${QET_DIR}/sources/properties/propertiesinterface.cpp
+  ${QET_DIR}/sources/qet.cpp
+  ${QET_DIR}/sources/qeticons.cpp
+  ${QET_DIR}/sources/shortcutmanager.cpp
+  ${QET_DIR}/sources/utils/qetutils.cpp)
+add_test(NAME tst_terminalangle COMMAND tst_terminalangle)
+set_tests_properties(tst_terminalangle PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+target_include_directories(tst_terminalangle PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_terminalangle PRIVATE Qt::Test Qt::Widgets Qt::Xml pugixml::pugixml)
+
 # Project origin (which corner columns and rows are counted from): the
 # names and directions in projectorigin.cpp, and through the real binary,
 # that --resave keeps the setting and adds none to a project without it.

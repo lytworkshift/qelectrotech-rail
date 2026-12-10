@@ -244,9 +244,30 @@ QRectF PartTerminal::labelRect() const
 	@param ori la nouvelle orientation de la borne
 */
 void PartTerminal::setOrientation(Qet::Orientation ori) {
-	if (d -> m_orientation == ori) return;
+	if (d -> m_orientation == ori && d -> m_angle < 0) return;
 	prepareGeometryChange();
 	d -> m_orientation = ori;
+		//Pointing straight that way: no angle of its own any more
+	d -> m_angle = -1;
+	updateSecondPoint();
+	emit orientationChanged(); // all terminal-signals call "updateForm"
+}
+
+/**
+	@brief PartTerminal::setAngle
+	Point the terminal @p angle degrees clockwise from north, or as its
+	orientation says with an angle below 0 (@see TerminalData::m_angle).
+	Its orientation becomes the nearest of north, east, south and west.
+*/
+void PartTerminal::setAngle(qreal angle)
+{
+	const qreal new_angle = (angle < 0 || !qIsFinite(angle))
+			? -1 : TerminalData::normalizedAngle(angle);
+	if (qFuzzyCompare(d -> m_angle + 2, new_angle + 2)) return;
+	prepareGeometryChange();
+	d -> m_angle = new_angle;
+	if (new_angle >= 0)
+		d -> m_orientation = TerminalData::nearestOrientation(new_angle);
 	updateSecondPoint();
 	emit orientationChanged(); // all terminal-signals call "updateForm"
 }
@@ -269,7 +290,10 @@ void PartTerminal::setRotation(qreal angle) {
 	auto p1 = QTransform().rotate(diffAngle).map(pos());
 	d->m_pos.setX(p1.x()); d->m_pos.setY(p1.y());
 	setPos(d->m_pos);
+	const qreal own_angle = d->m_angle;
 	setOrientation(new_ori);
+	if (own_angle >= 0)
+		setAngle(own_angle + diffAngle);
 	updateSecondPoint();
 	prepareGeometryChange();
 	emit orientationChanged(); // all terminal-signals call "updateForm"
@@ -280,6 +304,8 @@ void PartTerminal::setRotation(qreal angle) {
 	@return current rotation-angle in degrees
 */
 qreal PartTerminal::rotation() const {
+	if (d->m_angle >= 0)
+		return d->m_angle;
 	switch (d->m_orientation) {
 		case Qet::North : return 0;
 		case Qet::East  : return 90;
@@ -296,7 +322,9 @@ qreal PartTerminal::rotation() const {
 void PartTerminal::flip(qreal axis_y) {
 	d->m_pos.setX(         pos().x());
 	d->m_pos.setY(2 * axis_y - pos().y());
-	switch (d->m_orientation) {
+	if (d->m_angle >= 0)
+		setAngle(180 - d->m_angle);
+	else switch (d->m_orientation) {
 		case Qet::North : setOrientation(Qet::South);
 						  break;
 		case Qet::East  : break;
@@ -317,7 +345,9 @@ void PartTerminal::flip(qreal axis_y) {
 void PartTerminal::mirror(qreal axis_x) {
 	d->m_pos.setX(2 * axis_x - pos().x());
 	d->m_pos.setY(         pos().y());
-	switch (d->m_orientation) {
+	if (d->m_angle >= 0)
+		setAngle(360 - d->m_angle);
+	else switch (d->m_orientation) {
 		case Qet::North : break;
 		case Qet::East  : setOrientation(Qet::West);
 						  break;
@@ -497,6 +527,10 @@ void PartTerminal::setPotential(const QString &potential)
 void PartTerminal::updateSecondPoint()
 {
 	qreal ts = 4.0; // terminal size
+	if (d -> m_angle >= 0) {
+		d -> m_second_point = -d -> outward() * ts;
+		return;
+	}
 	switch(d -> m_orientation) {
 		case Qet::North: d -> m_second_point = QPointF(0.0,  ts); break;
 		case Qet::East : d -> m_second_point = QPointF(-ts, 0.0); break;

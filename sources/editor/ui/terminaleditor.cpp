@@ -16,6 +16,8 @@
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "terminaleditor.h"
+#include <QHBoxLayout>
+#include <QDoubleSpinBox>
 #include "ui_terminaleditor.h"
 #include <qeticons.h>
 #include <qet.h>
@@ -104,6 +106,7 @@ void TerminalEditor::updateForm()
 	ui->m_x_dsb->setValue(m_part->property("x").toReal());
 	ui->m_y_dsb->setValue(m_part->property("y").toReal());
 	ui->m_orientation_cb->setCurrentIndex(ui->m_orientation_cb->findData(m_part->property("orientation")));
+	m_angle_sb->setValue(m_part->angle());
 	ui->m_name_le->setText(m_part->terminalName());
 	ui->m_type_cb->setCurrentIndex(ui->m_type_cb->findData(m_part->terminalType()));
 	ui->m_potential_le->setText(m_part->potential());
@@ -202,6 +205,22 @@ void TerminalEditor::init()
 	ui->m_orientation_cb->addItem(QET::Icons::South, tr("South"),   Qet::South);
 	ui->m_orientation_cb->addItem(QET::Icons::West,  tr("West"), Qet::West);
 
+		//Beside the orientation: the angle of a terminal pointing
+		//between two of them
+	m_angle_sb = new QDoubleSpinBox(this);
+	m_angle_sb->setRange(-1, 359.9);
+	m_angle_sb->setDecimals(1);
+	m_angle_sb->setSuffix(QStringLiteral("°"));
+	m_angle_sb->setSpecialValueText(tr("No angle", "terminal angle"));
+	m_angle_sb->setToolTip(tr("Direction the terminal points to, in degrees "
+							  "clockwise from north, for a terminal between "
+							  "two orientations such as the leg of a turnout"));
+	ui->gridLayout->removeWidget(ui->m_orientation_cb);
+	auto *orientation_row = new QHBoxLayout();
+	orientation_row->addWidget(ui->m_orientation_cb);
+	orientation_row->addWidget(m_angle_sb);
+	ui->gridLayout->addLayout(orientation_row, 2, 1);
+
 	ui->m_type_cb->addItem(tr("Generic"),         TerminalData::Generic);
 	ui->m_type_cb->addItem(tr("Indoor terminal block"), TerminalData::Inner);
 	ui->m_type_cb->addItem(tr("External terminal block"), TerminalData::Outer);
@@ -259,6 +278,27 @@ void TerminalEditor::orientationEdited()
 	{
 		auto undo = new QPropertyUndoCommand(m_part, "orientation", m_part->property("orientation"), ori_);
 		undo->setText(tr("Change the orientation of a terminal"));
+		undoStack().push(undo);
+	}
+
+	m_locked = false;
+}
+
+/**
+ * @brief TerminalEditor::angleEdited
+ */
+void TerminalEditor::angleEdited()
+{
+	if (m_locked) {
+		return;
+	}
+	m_locked = true;
+
+	const qreal angle = m_angle_sb->value() < 0 ? -1 : m_angle_sb->value();
+	if (!qFuzzyCompare(m_part->angle() + 2, angle + 2))
+	{
+		auto undo = new QPropertyUndoCommand(m_part, "angle", m_part->angle(), angle);
+		undo->setText(tr("Change the angle of a terminal"));
 		undoStack().push(undo);
 	}
 
@@ -492,6 +532,8 @@ void TerminalEditor::activeConnections(bool active)
 										[this]() { TerminalEditor::posEdited(); ui->m_y_dsb->setFocus(); } ) ;
 		m_editor_connections << connect(ui->m_orientation_cb,  QOverload<int>::of(&QComboBox::activated),
 										this, &TerminalEditor::orientationEdited);
+		m_editor_connections << connect(m_angle_sb, &QDoubleSpinBox::editingFinished,
+										this, &TerminalEditor::angleEdited);
 		m_editor_connections << connect(ui->m_name_le, &QLineEdit::editingFinished,
 										this, &TerminalEditor::nameEdited);
 		m_editor_connections << connect(ui->m_type_cb, QOverload<int>::of(&QComboBox::activated),
