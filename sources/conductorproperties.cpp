@@ -618,6 +618,24 @@ qreal ConductorProperties::validCornerRadius(qreal radius)
 }
 
 /**
+	@brief ConductorProperties::withShapeOf
+	The routing and the corner radius draw one wire and never travel
+	along its potential: a wire takes the colour or the text of the
+	others, but keeps the way it is drawn between its own terminals.
+	@param other : the properties of the wire whose shape to keep
+	@return these properties with the routing and corner radius of
+	@p other
+*/
+ConductorProperties ConductorProperties::withShapeOf(
+		const ConductorProperties &other) const
+{
+	ConductorProperties properties = *this;
+	properties.m_routing = other.m_routing;
+	properties.m_corner_radius = other.m_corner_radius;
+	return properties;
+}
+
+/**
 	@brief ConductorProperties::followDrawingStandard
 	Place the text as the drawing standard chosen asks: IEC 61082-1
 	(7.1.3.5) puts it above a horizontal conductor and to the left of a
@@ -686,8 +704,6 @@ void ConductorProperties::applyForEqualAttributes(QList<ConductorProperties> lis
 		m_definition_mark    = cp.m_definition_mark;
 		m_definition_mark_at = cp.m_definition_mark_at;
 		m_definition_mark_hides_text = cp.m_definition_mark_hides_text;
-		m_routing            = cp.m_routing;
-		m_corner_radius      = cp.m_corner_radius;
 
 		return;
 	}
@@ -1012,28 +1028,6 @@ void ConductorProperties::applyForEqualAttributes(QList<ConductorProperties> lis
 	if (equal)
 		m_vertical_alignment = align_value;
 	equal = true;
-
-		//Routing
-	const Routing routing_value = clist.first().m_routing;
-	for(const ConductorProperties &cp : clist)
-	{
-		if (cp.m_routing != routing_value)
-			equal = false;
-	}
-	if (equal)
-		m_routing = routing_value;
-	equal = true;
-
-		//Corner radius
-	d_value = clist.first().m_corner_radius;
-	for(const ConductorProperties &cp : clist)
-	{
-		if (cp.m_corner_radius != d_value)
-			equal = false;
-	}
-	if (equal)
-		m_corner_radius = d_value;
-	equal = true;
 }
 
 /**
@@ -1218,11 +1212,13 @@ void ConductorProperties::applyAgreedNodeProperties(const QList<ConductorPropert
 */
 bool ConductorProperties::sameValuesAs(const ConductorProperties &other) const
 {
-	if (m_block_global_overwrite == other.m_block_global_overwrite)
+	if (m_block_global_overwrite == other.m_block_global_overwrite
+			&& m_routing == other.m_routing
+			&& m_corner_radius == other.m_corner_radius)
 		return *this == other;
 
-	ConductorProperties one = *this;
-	ConductorProperties two = other;
+	ConductorProperties one = withShapeOf(ConductorProperties());
+	ConductorProperties two = other.withShapeOf(ConductorProperties());
 	one.m_block_global_overwrite = false;
 	two.m_block_global_overwrite = false;
 	return one == two;

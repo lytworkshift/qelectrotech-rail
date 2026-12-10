@@ -807,8 +807,10 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 	{
 		Conductor *other = conductors_list.values().first();
 		new_conductor->replaceSequenceNum(other->sequenceNum());
-			//A new conductor is never born blocking
-		new_conductor->setProperties(others_properties.withoutBlock());
+			//A new conductor is never born blocking, and keeps the
+			//shape it is drawn with
+		new_conductor->setProperties(others_properties.withoutBlock()
+				.withShapeOf(new_conductor->properties()));
 	}
 	else
 	{
@@ -826,7 +828,8 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 	if (use_properties)
 	{
 		Conductor *other = conductors_list.values().first();
-		new_conductor->setProperties(other->properties().withoutBlock());
+		new_conductor->setProperties(other->properties().withoutBlock()
+				.withShapeOf(new_conductor->properties()));
 	}
 }
 

@@ -574,7 +574,8 @@ void ElementsMover::endMovement()
 
 					//A new conductor is never born blocking
 				if (use_properties)
-					conductor->setProperties(others_properties.withoutBlock());
+					conductor->setProperties(others_properties.withoutBlock()
+							.withShapeOf(conductor->properties()));
 				else
 				{
 					conductor -> setProperties(m_diagram -> defaultConductorProperties);

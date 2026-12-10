@@ -310,6 +310,33 @@ private slots:
 		QCOMPARE(square.m_routing, ConductorProperties::Routing::Track);
 	}
 
+	void shapeNeverTravelsAlongThePotential()
+	{
+		ConductorProperties track;
+		track.m_routing = ConductorProperties::Routing::Track;
+		track.m_corner_radius = 20;
+		const ConductorProperties square;
+
+			// Wires differing only in their shape hold the same values
+		QVERIFY(track.sameValuesAs(square));
+		ConductorProperties red = track;
+		red.color = Qt::red;
+		QVERIFY(!red.sameValuesAs(square));
+
+			// What a wire takes from its potential leaves its own shape
+		const ConductorProperties kept = red.withShapeOf(square);
+		QCOMPARE(kept.m_routing, ConductorProperties::Routing::Orthogonal);
+		QCOMPARE(kept.m_corner_radius, 0.0);
+		QCOMPARE(kept.color, QColor(Qt::red));
+
+		ConductorProperties joining = square;
+		joining.applyForEqualAttributes({track, track});
+		QCOMPARE(joining.m_routing, ConductorProperties::Routing::Orthogonal);
+		QCOMPARE(joining.m_corner_radius, 0.0);
+		joining.applyForEqualAttributes({track});
+		QCOMPARE(joining.m_routing, ConductorProperties::Routing::Orthogonal);
+	}
+
 		// --- Through the real binary ---
 
 	void projectWithoutTracksSavesAsBefore()

@@ -186,6 +186,8 @@ class ConductorProperties
 		static QString routingToString(Routing routing);
 		static Routing routingFromString(const QString &routing);
 		static qreal validCornerRadius(qreal radius);
+		ConductorProperties withShapeOf(
+				const ConductorProperties &other) const;
 		void applyForEqualAttributes(QList<ConductorProperties> list);
 		bool followDrawingStandard(bool iec);
 		void applyChanges(const ConductorProperties &before,
@@ -199,7 +201,8 @@ class ConductorProperties
 			/**
 				@brief sameValuesAs
 				Whether @p other holds every field this does, the block
-				of a global overwrite excepted. The comparisons that ask
+				of a global overwrite and the shape of the wire
+				(@see withShapeOf) excepted. The comparisons that ask
 				whether the wires of a potential all hold the same
 				properties must not be answered by that block, which
 				marks one wire and never travels

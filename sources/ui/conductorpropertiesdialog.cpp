@@ -122,7 +122,6 @@ void ConductorPropertiesDialog::PropertiesDialog(Conductor *conductor,
 			//copy it over (@see ConductorProperties::m_block_global_overwrite)
 		ConductorProperties spread = applied;
 		spread.m_block_global_overwrite = false;
-		new_value.setValue(spread);
 
 		int reached = 0;
 		foreach (Conductor *potential_conductor, potential)
@@ -138,7 +137,11 @@ void ConductorPropertiesDialog::PropertiesDialog(Conductor *conductor,
 			if (potential_conductor->properties().m_block_global_overwrite) {
 				continue;
 			}
+				//Each wire keeps the way it is drawn
+				//(@see ConductorProperties::withShapeOf)
 			old_value.setValue(potential_conductor->properties());
+			new_value.setValue(spread.withShapeOf(
+						   potential_conductor->properties()));
 			new QPropertyUndoCommand (potential_conductor, "properties", old_value, new_value, undo);
 			++reached;
 		}

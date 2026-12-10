@@ -224,6 +224,11 @@ namespace ConductorMultiEdit
 					!= shown.m_block_global_overwrite)
 				properties.m_block_global_overwrite =
 					edited.m_block_global_overwrite;
+				//The routing and the corner radius draw one wire:
+				//a wire reached only through its potential keeps
+				//its own (@see ConductorProperties::withShapeOf)
+			if (!picked.isEmpty() && !picked.contains(conductor))
+				properties = properties.withShapeOf(old_properties);
 			if (properties == old_properties)
 				continue;
 

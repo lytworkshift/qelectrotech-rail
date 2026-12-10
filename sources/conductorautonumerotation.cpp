@@ -195,7 +195,8 @@ void ConductorAutoNumerotation::numeratePotential()
 			//m_conductor is a wire being created: it takes the
 			//properties of the potential, never the block one of
 			//them may carry
-		m_conductor->setProperties(cp.withoutBlock());
+		m_conductor->setProperties(cp.withoutBlock()
+				.withShapeOf(m_conductor->properties()));
 		m_conductor->replaceSequenceNum(conductor_list.first()->sequenceNum());
 		return;
 	}
