@@ -107,15 +107,8 @@ void Terminal::init()
 	}
 
 		//Calculate the bounding rect
-	qreal dcx = d->m_pos.x();
-	qreal dcy = d->m_pos.y();
-	qreal dex = dock_elmt_.x();
-	qreal dey = dock_elmt_.y();
-	QPointF origin = (dcx <= dex && dcy <= dey ? d->m_pos : dock_elmt_);
-	origin += QPointF(-3.0, -3.0);
-	qreal w = qAbs(dcx - dex) + 7;
-	qreal h = qAbs(dcy - dey) + 7;
-	m_br = QRectF(origin, QSizeF(w, h));
+		//Around both ends: at an angle, neither of them is its top left
+	m_br = QRectF(d->m_pos, dock_elmt_).normalized().adjusted(-3, -3, 4, 4);
 
 	setAcceptHoverEvents(true);
 	setAcceptedMouseButtons(Qt::LeftButton);

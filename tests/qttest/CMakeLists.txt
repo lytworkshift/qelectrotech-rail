@@ -956,6 +956,10 @@ qet_add_app_test(tst_elementeditorcollection tst_elementeditorcollection.cpp)
 # "Set the insertion point".
 qet_add_app_test(tst_editorlikefolio tst_editorlikefolio.cpp)
 
+# A terminal pointing at an angle in the symbol editor: turned alone it keeps
+# its angle, and its angle and orientation are undone together.
+qet_add_app_test(tst_terminalangleeditor tst_terminalangleeditor.cpp)
+
 # A folio's pictures, decoded in parallel, each come back with its own
 # pixels and position; an <image> with no picture does not stop the others.
 qet_add_app_test(tst_folioimageload tst_folioimageload.cpp)

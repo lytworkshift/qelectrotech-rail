@@ -363,6 +363,12 @@ void PartTerminal::mirror(qreal axis_x) {
 
 void PartTerminal::nextOrientation()
 {
+		//A terminal at an angle turns a quarter like the others, and
+		//keeps its angle
+	if (d->m_angle >= 0) {
+		setAngle(d->m_angle + 90);
+		return;
+	}
     switch (d->m_orientation) {
         case Qet::North :
             setOrientation(Qet::East); break;
@@ -377,6 +383,10 @@ void PartTerminal::nextOrientation()
 
 void PartTerminal::previousOrientation()
 {
+	if (d->m_angle >= 0) {
+		setAngle(d->m_angle + 270);
+		return;
+	}
     switch (d->m_orientation) {
     case Qet::North :
         setOrientation(Qet::West); break;

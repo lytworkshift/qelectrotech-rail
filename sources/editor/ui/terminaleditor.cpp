@@ -107,6 +107,7 @@ void TerminalEditor::updateForm()
 	ui->m_y_dsb->setValue(m_part->property("y").toReal());
 	ui->m_orientation_cb->setCurrentIndex(ui->m_orientation_cb->findData(m_part->property("orientation")));
 	m_angle_sb->setValue(m_part->angle());
+	m_shown_angle = m_angle_sb->value();
 	ui->m_name_le->setText(m_part->terminalName());
 	ui->m_type_cb->setCurrentIndex(ui->m_type_cb->findData(m_part->terminalType()));
 	ui->m_potential_le->setText(m_part->potential());
@@ -276,9 +277,9 @@ void TerminalEditor::orientationEdited()
 	auto ori_ = ui->m_orientation_cb->currentData();
 	if (m_part->orientation() != ori_)
 	{
-		auto undo = new QPropertyUndoCommand(m_part, "orientation", m_part->property("orientation"), ori_);
-		undo->setText(tr("Change the orientation of a terminal"));
-		undoStack().push(undo);
+			//Pointing that way, the terminal has no angle any more
+		pushDirection(ori_, -1,
+			      tr("Change the orientation of a terminal"));
 	}
 
 	m_locked = false;
@@ -294,15 +295,41 @@ void TerminalEditor::angleEdited()
 	}
 	m_locked = true;
 
+		//Leaving the box unedited changes nothing, even when it shows
+		//the angle rounded
 	const qreal angle = m_angle_sb->value() < 0 ? -1 : m_angle_sb->value();
-	if (!qFuzzyCompare(m_part->angle() + 2, angle + 2))
+	if (m_angle_sb->value() != m_shown_angle
+			&& !qFuzzyCompare(m_part->angle() + 2, angle + 2))
 	{
-		auto undo = new QPropertyUndoCommand(m_part, "angle", m_part->angle(), angle);
-		undo->setText(tr("Change the angle of a terminal"));
-		undoStack().push(undo);
+		const QVariant orientation = angle < 0
+				? m_part->property("orientation")
+				: QVariant::fromValue(
+					  TerminalData::nearestOrientation(angle));
+		pushDirection(orientation, angle,
+			      tr("Change the angle of a terminal"));
 	}
 
 	m_locked = false;
+}
+
+/**
+ * @brief TerminalEditor::pushDirection
+ * Point the terminal to @p orientation and @p angle in one undo step. The
+ * two go together: undoing one alone would leave the terminal pointing
+ * neither the old way nor the new one (@see PartTerminal::setAngle).
+ * @param orientation : the new orientation
+ * @param angle : the new angle, below 0 for none
+ * @param text : the text of the undo step
+ */
+void TerminalEditor::pushDirection(const QVariant &orientation, qreal angle,
+				   const QString &text)
+{
+	auto undo = new QUndoCommand(text);
+	new QPropertyUndoCommand(m_part, "orientation",
+				 m_part->property("orientation"), orientation,
+				 undo);
+	new QPropertyUndoCommand(m_part, "angle", m_part->angle(), angle, undo);
+	undoStack().push(undo);
 }
 
 /**
