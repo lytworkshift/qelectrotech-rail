@@ -57,6 +57,15 @@ receipt in your report:
 ../qet-verify/verify.sh --qet-dir . --binary build/qelectrotech
 ```
 
+Then run it once more with the how-to video check, which has not been run
+on this branch. It needs [qet-how-to-video](https://github.com/ispyisail/qet-how-to-video)
+cloned next to qet-verify and the programs its README lists:
+
+```sh
+../qet-verify/verify.sh --qet-dir . --binary build/qelectrotech \
+  --videos ../qet-how-to-video/stories
+```
+
 ### Test by hand
 
 For each step, write PASS, FAIL or NOT RUN. Report as described in
@@ -187,4 +196,6 @@ These run on Linux under Xvfb with Qt 6.10:
 - the shape staying with each wire (`tst_conductormultiedit`)
 - `.qet` and database round trips, and scripting (`tst_databasewriter`)
 - DXF curves (`tst_trackwires`)
-- every example project resaved and exported to PDF, unchanged
+- every example project resaved, and exported to PDF and DXF, unchanged
+- qet-verify: project files, English text, save check, qetdb round trip
+  and qetdb new data all PASS; the how-to video check was not run
