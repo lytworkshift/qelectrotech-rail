@@ -18,7 +18,7 @@
 /*
 	A terminal of a symbol pointing at an angle, in the symbol editor:
 	turning it alone keeps its angle, and the angle and the orientation
-	it gives are undone together.
+	it gives are undone together, as soon as it is typed.
 */
 #include "qetapptest.h"
 #include "editor/editorcommands.h"
@@ -151,6 +151,43 @@ class tst_terminalangleeditor : public QObject
 			m_editor->elementScene()->undoStack().undo();
 			QCOMPARE(t->angle(), -1.0);
 			QCOMPARE(int(t->orientation()), int(Qet::West));
+		}
+
+			//An angle being typed is in the undo stack at once, without
+			//leaving the box, and typing it digit by digit is one step
+		void typedAngleIsOneStep()
+		{
+			open(QStringLiteral("orientation=\"w\""));
+			PartTerminal *t = terminal();
+			QVERIFY(t);
+			TerminalEditor editor(m_editor);
+			QVERIFY(editor.setPart(t));
+			QDoubleSpinBox *angle = nullptr;
+			for (QDoubleSpinBox *box : editor.findChildren<QDoubleSpinBox *>())
+				if (box->minimum() == -1 && !box->specialValueText().isEmpty())
+					angle = box;
+			QVERIFY(angle);
+
+			QUndoStack &stack = m_editor->elementScene()->undoStack();
+			const int steps = stack.count();
+			angle->setValue(3);
+			angle->setValue(30);
+			QCOMPARE(t->angle(), 30.0);
+			QCOMPARE(stack.count(), steps + 1);
+
+			stack.undo();
+			QCOMPARE(t->angle(), -1.0);
+			QCOMPARE(int(t->orientation()), int(Qet::West));
+			stack.redo();
+			QCOMPARE(t->angle(), 30.0);
+			QCOMPARE(int(t->orientation()), int(Qet::North));
+
+				//After another kind of change, a new step
+			stack.push(new QUndoCommand(QStringLiteral("other")));
+			angle->setValue(45);
+			QCOMPARE(stack.count(), steps + 3);
+			stack.undo();
+			QCOMPARE(t->angle(), 30.0);
 		}
 
 			//An orientation picked over an angle, undone: the angle is back

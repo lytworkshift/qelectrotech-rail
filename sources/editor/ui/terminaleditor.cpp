@@ -28,8 +28,71 @@
 
 #include <QColorDialog>
 #include <QFontDialog>
+#include <QPointer>
 #include <editor/elementscene.h>
 #include "qetelementeditor.h"
+
+namespace {
+	/// The id of TerminalDirectionCommand, for merging
+	/// (@see dev_doc/ID_of_QUndoCommand.txt)
+	constexpr int terminal_direction_command_id = 8;
+
+	/**
+		Point a terminal to an orientation and an angle in one undo step.
+		The two go together: undoing one alone would leave the terminal
+		pointing neither the old way nor the new one
+		(@see PartTerminal::setAngle). The angle is pushed as it is
+		typed, so the next angle typed into the same terminal merges into
+		the step, as the position of a terminal does.
+	*/
+	class TerminalDirectionCommand : public QUndoCommand
+	{
+		public:
+			TerminalDirectionCommand(PartTerminal *part,
+						 Qet::Orientation orientation,
+						 qreal angle, bool merges,
+						 const QString &text) :
+				QUndoCommand(text),
+				m_part(part),
+				m_old_orientation(part->orientation()),
+				m_new_orientation(orientation),
+				m_old_angle(part->angle()),
+				m_new_angle(angle),
+				m_merges(merges)
+			{}
+
+			int id() const override {
+				return terminal_direction_command_id; }
+
+			bool mergeWith(const QUndoCommand *other) override
+			{
+				auto *next = static_cast<const TerminalDirectionCommand *>(other);
+				if (!m_merges || !next->m_merges || next->m_part != m_part)
+					return false;
+				m_new_orientation = next->m_new_orientation;
+				m_new_angle = next->m_new_angle;
+				return true;
+			}
+
+			void redo() override { point(m_new_orientation, m_new_angle); }
+			void undo() override { point(m_old_orientation, m_old_angle); }
+
+		private:
+				/// An orientation takes the angle away, so it goes first
+			void point(Qet::Orientation orientation, qreal angle)
+			{
+				if (!m_part)
+					return;
+				m_part->setOrientation(orientation);
+				m_part->setAngle(angle);
+			}
+
+			QPointer<PartTerminal> m_part;
+			Qet::Orientation m_old_orientation, m_new_orientation;
+			qreal m_old_angle, m_new_angle;
+			bool m_merges;
+	};
+}
 
 /**
  * @brief TerminalEditor::TerminalEditor
@@ -278,7 +341,7 @@ void TerminalEditor::orientationEdited()
 	if (m_part->orientation() != ori_)
 	{
 			//Pointing that way, the terminal has no angle any more
-		pushDirection(ori_, -1,
+		pushDirection(ori_.value<Qet::Orientation>(), -1,
 			      tr("Change the orientation of a terminal"));
 	}
 
@@ -301,12 +364,11 @@ void TerminalEditor::angleEdited()
 	if (m_angle_sb->value() != m_shown_angle
 			&& !qFuzzyCompare(m_part->angle() + 2, angle + 2))
 	{
-		const QVariant orientation = angle < 0
-				? m_part->property("orientation")
-				: QVariant::fromValue(
-					  TerminalData::nearestOrientation(angle));
+		const Qet::Orientation orientation = angle < 0
+				? m_part->orientation()
+				: TerminalData::nearestOrientation(angle);
 		pushDirection(orientation, angle,
-			      tr("Change the angle of a terminal"));
+			      tr("Change the angle of a terminal"), true);
 	}
 
 	m_locked = false;
@@ -314,22 +376,19 @@ void TerminalEditor::angleEdited()
 
 /**
  * @brief TerminalEditor::pushDirection
- * Point the terminal to @p orientation and @p angle in one undo step. The
- * two go together: undoing one alone would leave the terminal pointing
- * neither the old way nor the new one (@see PartTerminal::setAngle).
+ * Point the terminal to @p orientation and @p angle in one undo step
+ * (@see TerminalDirectionCommand)
  * @param orientation : the new orientation
  * @param angle : the new angle, below 0 for none
  * @param text : the text of the undo step
+ * @param merges : true for an angle being typed, which the next one
+ * typed merges into
  */
-void TerminalEditor::pushDirection(const QVariant &orientation, qreal angle,
-				   const QString &text)
+void TerminalEditor::pushDirection(Qet::Orientation orientation, qreal angle,
+				   const QString &text, bool merges)
 {
-	auto undo = new QUndoCommand(text);
-	new QPropertyUndoCommand(m_part, "orientation",
-				 m_part->property("orientation"), orientation,
-				 undo);
-	new QPropertyUndoCommand(m_part, "angle", m_part->angle(), angle, undo);
-	undoStack().push(undo);
+	undoStack().push(new TerminalDirectionCommand(m_part, orientation,
+						      angle, merges, text));
 }
 
 /**
@@ -559,8 +618,10 @@ void TerminalEditor::activeConnections(bool active)
 										[this]() { TerminalEditor::posEdited(); ui->m_y_dsb->setFocus(); } ) ;
 		m_editor_connections << connect(ui->m_orientation_cb,  QOverload<int>::of(&QComboBox::activated),
 										this, &TerminalEditor::orientationEdited);
-		m_editor_connections << connect(m_angle_sb, &QDoubleSpinBox::editingFinished,
-										this, &TerminalEditor::angleEdited);
+			//As typed, as the position: an angle left in the box until it
+			//loses focus could not be undone
+		m_editor_connections << connect(m_angle_sb, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+										[this]() { angleEdited(); m_angle_sb->setFocus(); });
 		m_editor_connections << connect(ui->m_name_le, &QLineEdit::editingFinished,
 										this, &TerminalEditor::nameEdited);
 		m_editor_connections << connect(ui->m_type_cb, QOverload<int>::of(&QComboBox::activated),

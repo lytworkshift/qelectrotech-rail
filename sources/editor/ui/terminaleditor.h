@@ -22,6 +22,7 @@
 
 class QDoubleSpinBox;
 #include <editor/elementitemeditor.h>
+#include <qet.h>
 
 #ifdef BUILD_WITHOUT_KF
 #include <QPushButton>
@@ -76,8 +77,8 @@ class TerminalEditor : public ElementItemEditor
 	void useMasterLabelEdited();
 	void masterLabelIndexEdited();
 	bool updateMasterLabelVisibility();
-	void pushDirection(const QVariant &orientation, qreal angle,
-			   const QString &text);
+	void pushDirection(Qet::Orientation orientation, qreal angle,
+			   const QString &text, bool merges = false);
 
 	private:
 		Ui::TerminalEditor *ui;
