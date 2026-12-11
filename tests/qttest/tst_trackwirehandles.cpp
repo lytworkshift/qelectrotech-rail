@@ -340,6 +340,28 @@ private slots:
 					   turned * Conductor::track_lead).length() < 1e-6);
 	}
 
+		//On a sharp bend, a handle's width of space stays between the
+		//handle of the bend and the handle of its curve
+	void curveHandleClearOfASharpBend()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+			//From about (100, 280) to (400, 80): a bend at (700, 80),
+			//past the end, makes a V of about 18 degrees
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(700, 80)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		const QPointF bend = scene(m_wire->handlerPoints().first());
+		QVector<QPointF> corners = m_wire->cornerHandlerPoints();
+		QVERIFY(!corners.isEmpty());
+		qreal nearest = -1;
+		for (const QPointF &corner : corners) {
+			const qreal d = QLineF(scene(corner), bend).length();
+			if (nearest < 0 || d < nearest) nearest = d;
+		}
+			//Handles 10 wide, so 20 between their centres
+		QVERIFY2(nearest >= 20 - 1e-6, qPrintable(QString::number(nearest)));
+	}
+
 		//Reset conductors takes the bends away, one undo step
 	void resetTakesTheBendsAway()
 	{

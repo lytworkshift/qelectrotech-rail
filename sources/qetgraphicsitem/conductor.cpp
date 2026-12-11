@@ -1294,9 +1294,10 @@ QVector<QPointF> Conductor::cornerHandlerPoints() const
 
 /**
 	@brief Conductor::cornerHandleGap
-	@return the distance from a curve to the handle resizing it: a handle
-	and a half on the screen, whatever the zoom, so it stays clear of the
-	handle of a bend of a track at the same corner
+	@return the distance from a curve to the handle resizing it: two
+	handles on the screen, whatever the zoom, so a handle's width of space
+	stays between it and the handle of a bend of a track at the same
+	corner
 */
 qreal Conductor::cornerHandleGap() const
 {
@@ -1305,7 +1306,7 @@ qreal Conductor::cornerHandleGap() const
 		zoom = diagram() -> views().constFirst() -> transform().m11();
 	const qreal handle_size = QETUtils::graphicsHandlerSize(
 				const_cast<Conductor *>(this));
-	return qMax(WireCorners::handle_gap, 1.5 * handle_size / qMax(zoom, 0.01));
+	return qMax(WireCorners::handle_gap, 2 * handle_size / qMax(zoom, 0.01));
 }
 
 /**
