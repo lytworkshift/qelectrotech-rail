@@ -41,14 +41,66 @@ namespace {
 		return value > qMin(a, b) + margin && value < qMax(a, b) - margin;
 	}
 
+		//True if the segment @a a - @a b clearly runs at a slant, as the
+		//segments of a track wire do. A segment off its axis by less than
+		//half a unit is never taken for one, so square wires stay as they are.
+	bool isSlanted(const QPointF &a, const QPointF &b) {
+		return qAbs(a.x() - b.x()) >= 0.5 && qAbs(a.y() - b.y()) >= 0.5;
+	}
+
+		//How far the segment @a a - @a b is from the direction of the wires
+		//that hop: 0 when it runs along it, 1 when it is square to it
+	qreal offAxis(const QPointF &a, const QPointF &b, bool horizontal) {
+		const QLineF line(a, b);
+		return horizontal ? qAbs(line.dy()) / line.length()
+						  : qAbs(line.dx()) / line.length();
+	}
+
+		//True if, where the segments @a a - @a b and @a c - @a d cross, the
+		//first one hops: the one nearer the direction of the hopping wires.
+		//Of two equally slanted segments, the one rising to the right hops,
+		//so exactly one of them does.
+	bool hopsOver(const QPointF &a, const QPointF &b,
+				  const QPointF &c, const QPointF &d, bool horizontal)
+	{
+		const qreal mine = offAxis(a, b, horizontal);
+		const qreal theirs = offAxis(c, d, horizontal);
+		if (qAbs(mine - theirs) > 1e-9) {
+			return mine < theirs;
+		}
+		const QLineF me(a, b), them(c, d);
+		return me.dx() * me.dy() < 0 && them.dx() * them.dy() > 0;
+	}
+
+		//True if @a point lies on the segment @a a - @a b, farther than
+		//@a margin from both of its ends
+	bool insideSegment(const QPointF &point, const QPointF &a,
+					   const QPointF &b, qreal margin)
+	{
+		const QLineF line(a, b);
+		const qreal length = line.length();
+		if (length <= 2 * margin) {
+			return false;
+		}
+		const QPointF unit = (b - a) / length;
+		const QPointF offset = point - a;
+		const qreal along = offset.x() * unit.x() + offset.y() * unit.y();
+		const qreal across = offset.x() * unit.y() - offset.y() * unit.x();
+		return qAbs(across) < tolerance && along > margin
+				&& along < length - margin;
+	}
+
 		//The hops of @a hops lying on the segment @a a - @a b, ordered from @a a
 	QList<QPointF> hopsOnSegment(const QPointF &a, const QPointF &b,
 								 const QList<QPointF> &hops, bool horizontal)
 	{
 		QList<QPointF> on_segment;
+		const bool slanted = isSlanted(a, b);
 		for (const QPointF &hop : hops)
 		{
-			if (horizontal
+			if (slanted
+				? insideSegment(hop, a, b, 0)
+				: horizontal
 				? (qAbs(hop.y() - a.y()) < tolerance && strictlyBetween(hop.x(), a.x(), b.x(), 0))
 				: (qAbs(hop.x() - a.x()) < tolerance && strictlyBetween(hop.y(), a.y(), b.y(), 0)))
 			{
@@ -116,7 +168,9 @@ QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 	{
 		const QPointF a = wire.at(i);
 		const QPointF b = wire.at(i + 1);
-		if (horizontal ? !isHorizontal(a, b) : !isVertical(a, b)) {
+		const bool along = horizontal ? isHorizontal(a, b) : isVertical(a, b);
+		const bool slanted = isSlanted(a, b);
+		if (!along && !slanted) {
 			continue;
 		}
 
@@ -127,7 +181,23 @@ QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 			{
 				const QPointF c = other.at(j);
 				const QPointF d = other.at(j + 1);
-				if (horizontal ? !isVertical(c, d) : !isHorizontal(c, d)) {
+				const bool square = along && (horizontal ? isVertical(c, d)
+														 : isHorizontal(c, d));
+				if (!square)
+				{
+						//A slanted segment on either side (track wires)
+					if (!(slanted || isSlanted(c, d))
+						|| !hopsOver(a, b, c, d, horizontal)) {
+						continue;
+					}
+					QPointF crossing;
+					if (QLineF(a, b).intersects(QLineF(c, d), &crossing)
+							!= QLineF::BoundedIntersection
+						|| !insideSegment(crossing, a, b, radius)
+						|| !insideSegment(crossing, c, d, tolerance)) {
+						continue;
+					}
+					on_segment.append(crossing);
 					continue;
 				}
 
@@ -201,10 +271,32 @@ QPainterPath WireHops::path(const QVector<QPointF> &points,
 											  : wire.at(i);
 		const QPointF b = corners.contains(i + 1) ? corners.value(i + 1).in
 												  : wire.at(i + 1);
+		const bool slanted = mode != Mode::None && isSlanted(a, b);
 		const bool hops_here = mode != Mode::None
 				&& (horizontal ? isHorizontal(a, b) : isVertical(a, b));
 
-		if (hops_here)
+		if (slanted)
+		{
+				//Along the segment, on the side a hop goes for the mode:
+				//above for horizontal hops, on the right for vertical ones
+			const QLineF line(a, b);
+			const QPointF unit = (b - a) / line.length();
+			const QPointF side = horizontal ? QPointF(0, -1) : QPointF(1, 0);
+			const qreal start = qRadiansToDegrees(qAtan2(unit.y(), -unit.x()));
+				//Qt counts arc angles anticlockwise with y down
+			const qreal middle = qDegreesToRadians(start + 90);
+			const QPointF middle_direction(qCos(middle), -qSin(middle));
+			const qreal sweep = middle_direction.x() * side.x()
+					+ middle_direction.y() * side.y() > 0 ? 180 : -180;
+			for (const QPointF &hop : hopsOnSegment(a, b, hops, horizontal))
+			{
+				const QRectF circle(hop.x() - radius, hop.y() - radius,
+									2 * radius, 2 * radius);
+				path.lineTo(hop - unit * radius);
+				path.arcTo(circle, start, sweep);
+			}
+		}
+		else if (hops_here)
 		{
 				//1 when the wire runs towards +x (or +y), -1 otherwise
 			const qreal direction = horizontal ? (b.x() > a.x() ? 1 : -1)
