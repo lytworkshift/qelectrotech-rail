@@ -39,6 +39,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
+#include <QPushButton>
 
 /**
 	@brief ConductorPropertiesWidget::ConductorPropertiesWidget
@@ -683,11 +684,36 @@ void ConductorPropertiesWidget::addRoutingFields()
 									  "of the wire; drag the pink handles of a "
 									  "selected wire to change it"));
 
+	auto *track_style = new QPushButton(tr("Track style"), this);
+	track_style->setToolTip(tr("Draw the wire as a track: free angle, "
+							   "curved corners and a thicker line"));
+	connect(track_style, &QPushButton::clicked,
+			this, &ConductorPropertiesWidget::pickTrackStyle);
+
 	const int row = grid->rowCount();
 	grid->addWidget(new QLabel(tr("Routing:"), this), row, 0);
 	grid->addWidget(m_routing_cb, row, 1);
 	grid->addWidget(new QLabel(tr("Corner curves:"), this), row + 1, 0);
 	grid->addWidget(m_corner_radius_sb, row + 1, 1);
+	grid->addWidget(track_style, row + 2, 1);
+}
+
+/**
+	@brief ConductorPropertiesWidget::pickTrackStyle
+	Show the track style in the fields: track routing, curved corners and
+	a thicker line. Emits trackStylePicked() once, so a live editor makes
+	one change of it; in a dialog, nothing changes until it is accepted.
+*/
+void ConductorPropertiesWidget::pickTrackStyle()
+{
+	const QSignalBlocker b1(m_routing_cb);
+	const QSignalBlocker b2(m_corner_radius_sb);
+	const QSignalBlocker b3(ui->m_cond_size_sb);
+	m_routing_cb->setCurrentIndex(m_routing_cb->findData(true));
+	m_corner_radius_sb->setValue(trackStyleCornerRadius);
+	showCondSize(trackStyleLineSize);
+	updateDashPatternPreview();
+	emit trackStylePicked();
 }
 
 /**

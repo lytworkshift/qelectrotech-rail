@@ -27,8 +27,11 @@
 #include "qetgraphicsitem/terminal.h"
 #include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
 #include "qetproject.h"
+#include "ui/conductorpropertieswidget.h"
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
+#include <QPushButton>
+#include <QSignalSpy>
 #include <QUndoStack>
 #include <QtTest>
 
@@ -283,6 +286,26 @@ private slots:
 		QCOMPARE(m_wire->trackBends(), bent);
 		stack.redo();
 		QVERIFY(m_wire->trackBends().isEmpty());
+	}
+
+		//The track style button fills the fields, in one go
+	void trackStyleFillsTheFields()
+	{
+		ConductorPropertiesWidget widget(ConductorProperties{});
+		QSignalSpy picked(&widget, &ConductorPropertiesWidget::trackStylePicked);
+		QCOMPARE(int(widget.properties().m_routing),
+				 int(ConductorProperties::Routing::Orthogonal));
+		QPushButton *button = nullptr;
+		for (QPushButton *b : widget.findChildren<QPushButton *>())
+			if (b->text() == QStringLiteral("Track style")) button = b;
+		QVERIFY(button);
+		button->click();
+		QCOMPARE(picked.count(), 1);
+		const ConductorProperties shown = widget.properties();
+		QCOMPARE(int(shown.m_routing), int(ConductorProperties::Routing::Track));
+		QCOMPARE(shown.m_corner_radius,
+				 ConductorPropertiesWidget::trackStyleCornerRadius);
+		QCOMPARE(shown.cond_size, ConductorPropertiesWidget::trackStyleLineSize);
 	}
 
 		//Saved and read back, a track keeps its bends and draws the same

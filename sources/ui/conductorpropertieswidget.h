@@ -63,11 +63,20 @@ class ConductorPropertiesWidget : public QWidget
 		QComboBox *autonumComboBox() const;
 		QPushButton *editAutonumPushButton() const;
 		void pickColorCode(const QString &text);
+		void pickTrackStyle();
+
+			/// The corner radius and the line size of the track style,
+			/// in px (@see pickTrackStyle)
+		static constexpr qreal trackStyleCornerRadius = 40;
+		static constexpr qreal trackStyleLineSize = 2;
 
 	signals:
 			/// A colour code was picked from the list: the drawn colour
 			/// changed with it, in one go
 		void colorCodePicked();
+			/// The track style was picked: routing, corners and line
+			/// size changed together, in one go
+		void trackStylePicked();
 
 	private:
 		void initWidget();

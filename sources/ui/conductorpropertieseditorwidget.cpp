@@ -312,6 +312,8 @@ void ConductorPropertiesEditorWidget::connectChangeSignals()
 
 	add(connect(m_cpw, &ConductorPropertiesWidget::colorCodePicked,
 				this, &ConductorPropertiesEditorWidget::apply));
+	add(connect(m_cpw, &ConductorPropertiesWidget::trackStylePicked,
+				this, &ConductorPropertiesEditorWidget::apply));
 		//The block checkbox is deliberately not wired here: while Qt
 		//is still moving it, toggled() runs and the box still reads as
 		//it was, so the edit finds nothing to change and the reload at
