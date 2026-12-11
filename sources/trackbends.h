@@ -50,6 +50,9 @@ class TrackBends
 				return terminal == other.terminal && offset == other.offset; }
 		};
 
+		TrackBends() = default;
+		explicit TrackBends(const QList<Bend> &bends) : m_bends(bends) {}
+
 		static TrackBends fromPoints(const QVector<QPointF> &points,
 									 const QPointF &start,
 									 const QPointF &end);

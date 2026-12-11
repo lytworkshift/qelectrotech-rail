@@ -391,6 +391,17 @@ void projectDataBase::loadCaches()
 		while (query.next())
 			m_conductor_paths[QUuid(query.value(0).toString())].append({query.value(1).toBool(), query.value(2).toDouble()});
 
+	m_conductor_track_bends.clear();
+	{
+		QHash<QUuid, QList<TrackBends::Bend>> bends;
+		if (query.exec(QStringLiteral("SELECT conductor_uuid, terminal, x, y FROM conductor_track_bend ORDER BY conductor_uuid, ord")))
+			while (query.next())
+				bends[QUuid(query.value(0).toString())].append(
+						{query.value(1).toInt(), QPointF(query.value(2).toDouble(), query.value(3).toDouble())});
+		for (auto it = bends.constBegin() ; it != bends.constEnd() ; ++it)
+			m_conductor_track_bends.insert(it.key(), TrackBends(it.value()));
+	}
+
 	m_drawn_items.clear();
 	m_blob_refs.clear();
 	m_drawn_seq = 0;
@@ -536,6 +547,12 @@ QString projectDataBase::stateDump() const
 		QStringList segments;
 		for (const auto &s : path) segments << QStringLiteral("%1:%2").arg(s.horizontal).arg(number(s.length));
 		return segments.join(QLatin1Char(','));
+	});
+	dumpCache(out, QStringLiteral("conductor_track_bends"), m_conductor_track_bends, [](const TrackBends &bends) {
+		QStringList list;
+		for (const auto &b : bends.bends())
+			list << QStringLiteral("%1:%2,%3").arg(b.terminal).arg(number(b.offset.x()), number(b.offset.y()));
+		return list.join(QLatin1Char(';'));
 	});
 	dumpCache(out, QStringLiteral("drawn_items"), m_drawn_items, [](const DrawnItem &d) {
 		return QStringLiteral("%1 %2 %3").arg(d.folio.toString(), d.kind, rowsText(d.rows));

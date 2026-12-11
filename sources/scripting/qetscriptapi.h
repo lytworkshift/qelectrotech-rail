@@ -678,6 +678,7 @@ class QetScriptApi : public QObject
 		Q_INVOKABLE QVariantMap terminalPosition(int folioIndex, const QString &elementUuid,
 												 int terminalIndex) const;
 		Q_INVOKABLE QVariantList conductorPath(int folioIndex, const QString &conductorUuid) const;
+		Q_INVOKABLE QVariantList conductorTrackBends(int folioIndex, const QString &conductorUuid) const;
 
 		// -- folios --
 		Q_INVOKABLE int addFolio();

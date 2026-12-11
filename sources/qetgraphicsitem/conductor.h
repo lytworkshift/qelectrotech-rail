@@ -160,6 +160,10 @@ class Conductor : public QGraphicsObject
 			/// The segments toXml() writes for this wire (none if the user
 			/// did not reshape it), from its own members, never from the store
 		ConductorPath ownPath() const;
+			/// The bends toXml() writes for this wire (none unless it is a
+			/// track), from its own members, never from the store
+		TrackBends ownTrackBends() const
+		{return isTrack() ? m_track_bends : TrackBends();}
 		void storePath();
 			/// The order wires were made in this session: a project's are
 			/// made in the order its file lists them

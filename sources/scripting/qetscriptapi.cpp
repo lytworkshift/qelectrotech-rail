@@ -657,6 +657,10 @@ QString conductorPropertyValue(const ConductorProperties &p, const QString &name
 	if (name == QLatin1String("condsize"))          return QString::number(p.cond_size);
 	if (name == QLatin1String("numsize"))           return QString::number(p.text_size);
 	if (name == QLatin1String("displaytext"))       return p.m_show_text ? QStringLiteral("true") : QStringLiteral("false");
+		//Read only: the shape of a wire is its own, never shared
+		//along the potential the setters change
+	if (name == QLatin1String("routing"))           return ConductorProperties::routingToString(p.m_routing);
+	if (name == QLatin1String("corner_radius"))     return QString::number(p.m_corner_radius);
 	if (name == QLatin1String("style")) {
 		if (p.style == Qt::DashLine)    return QStringLiteral("dashed");
 		if (p.style == Qt::DashDotLine) return QStringLiteral("dashdotted");
@@ -6412,6 +6416,45 @@ QVariantList QetScriptApi::conductorPath(int folioIndex, const QString &conducto
 			add(c->mapToScene(segs.at(i)->secondPoint()));
 		}
 		return points;
+	}
+	return {};
+}
+
+/**
+	@brief QetScriptApi::conductorTrackBends
+	The bends the user placed on the track wire carrying @p conductorUuid,
+	as a list of {x, y, terminal} in folio coordinates, from its first
+	terminal to its second: terminal is the end (1 or 2) the bend is held
+	from, which it follows when that end moves. conductorPath() lists the
+	same points among the ends of the wire. Empty for a wire that is not a
+	track, a track with no bend, or no such conductor.
+*/
+QVariantList QetScriptApi::conductorTrackBends(int folioIndex, const QString &conductorUuid) const
+{
+	if (!m_project) return {};
+	const QList<Diagram *> diagrams = m_project->folios();
+	if (folioIndex < 0 || folioIndex >= diagrams.count()) return {};
+	const QUuid wanted(conductorUuid);
+	if (wanted.isNull()) return {};
+
+	DiagramContent content(built(diagrams.at(folioIndex)), false);
+	for (Conductor *c : content.conductors(DiagramContent::AnyConductor)) {
+		if (c->uuid() != wanted) continue;
+		if (!c->isTrack()) return {};
+		const TrackBends bends = c->trackBends();
+		const QVector<QPointF> points = bends.points(
+					c->terminal1->dockConductor(),
+					c->terminal2->dockConductor());
+		const QList<TrackBends::Bend> held = bends.bends();
+		QVariantList result;
+		for (int i = 0; i < points.count() && i < held.count(); ++i) {
+			QVariantMap m;
+			m.insert(QStringLiteral("x"), points.at(i).x());
+			m.insert(QStringLiteral("y"), points.at(i).y());
+			m.insert(QStringLiteral("terminal"), held.at(i).terminal);
+			result << m;
+		}
+		return result;
 	}
 	return {};
 }

@@ -2800,7 +2800,8 @@ ConductorPath Conductor::ownPath() const
 
 /**
 	@brief Conductor::storePath
-	Write this wire's segments to its project's store, once it is placed.
+	Write this wire's segments, and the bends of a track, to its project's
+	store, once it is placed.
 	Called wherever the segments are rebuilt (segmentsToPath()) and wherever
 	the wire stops being a reshaped one without that.
 */
@@ -2810,7 +2811,10 @@ void Conductor::storePath()
 	QETProject *project = d ? d->project() : nullptr;
 	projectDataBase *store = project ? project->dataBase() : nullptr;
 	if (store && store->hasConductorProperties(m_uuid) && store->placedConductorCount(m_uuid) == 1)
+	{
 		store->storeConductorPath(m_uuid, ownPath());
+		store->storeConductorTrackBends(m_uuid, ownTrackBends());
+	}
 }
 
 /**
