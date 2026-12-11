@@ -3,6 +3,7 @@
 This is a prompt for a person or a testing agent with a desktop computer.
 The automatic tests already run on Linux under Xvfb (see "Already covered").
 What is left needs a real screen, a mouse, other systems or other programs.
+The tester reports what fails; the developer fixes it.
 Use only the example projects in `examples/` or projects you draw yourself.
 Never use a customer's or an employer's drawing, and never add one to the
 repository.
@@ -58,8 +59,8 @@ receipt in your report:
 
 ### Test by hand
 
-For each step, write PASS or FAIL. For a FAIL, give the steps, what you
-expected, what happened, and a screenshot.
+For each step, write PASS, FAIL or NOT RUN. Report as described in
+"Do not fix: report" below.
 
 **Old projects look the same**
 
@@ -137,16 +138,41 @@ expected, what happened, and a screenshot.
     macOS. Report any build error with the full message.
 23. On a high-density screen (scaling 150 % or 200 %), repeat step 8.
 
-### Fixing what fails
+### Do not fix: report
 
-- Fix only what a FAIL shows. Keep each fix to one commit, with a message
-  that starts with a verb and says why.
-- Follow `AGENTS.md`: tabs, 80 columns, every visible string in `tr()` in
-  English, every user action through the undo stack.
-- Add a test in `tests/qttest` for each fix where you can.
-- Run the build, the tests above and qet-verify again before you push.
-- Push to a new branch and open a pull request into `master` of
-  `lytworkshift/qelectrotech-rail`. Do not merge it yourself.
+Do not change the code, push or open a pull request. Test and report
+only, so the developer can fix what you found. Write one report, in
+Markdown, in this order:
+
+1. **Setup.** The operating system and its version, the screen size and
+   scaling, the compiler, the Qt version, the commit tested
+   (`git rev-parse --short HEAD`), and the CMake options used.
+2. **Build and automatic tests.** Every command run, and its result. For a
+   build error or a failed test, paste the full message, not a summary.
+3. **qet-verify.** The receipt, pasted exactly as the script printed it,
+   and the details file of every `FAIL`.
+4. **Summary table.** One row per step, 1 to 23: the step number, PASS,
+   FAIL or NOT RUN, and a few words. A NOT RUN says why.
+5. **One section per FAIL**, with:
+   - the step number and a one-line title
+   - the exact steps, from opening the program, so someone else can do
+     them again
+   - what you expected, and what happened instead
+   - how often it happens (every time, or 2 in 5 tries)
+   - the zoom, and the project or symbol used (an example project, or a
+     file you drew and attach)
+   - a screenshot, or a short screen recording for a drag
+   - any message printed in the terminal or shown in a dialog, in full
+   - for a crash, the backtrace if you can get one
+   - whether the official QElectroTech release does the same: if it does,
+     the problem is not from this branch
+   - your guess at the cause, marked as a guess, and the files you think
+     are involved
+6. **Anything odd** that is not a FAIL: slow, ugly, hard to find or
+   confusing. Say why.
+
+Never claim a step passed if you did not do it. A step you could not do
+is NOT RUN, with the reason.
 
 ## Already covered
 
