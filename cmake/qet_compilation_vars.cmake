@@ -315,6 +315,10 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/wiringlistdb.cpp
   ${QET_DIR}/sources/wirehops.h
   ${QET_DIR}/sources/wirehops.cpp
+  ${QET_DIR}/sources/wirecorners.h
+  ${QET_DIR}/sources/wirecorners.cpp
+  ${QET_DIR}/sources/trackbends.h
+  ${QET_DIR}/sources/trackbends.cpp
   ${QET_DIR}/sources/wiringrules.h
   ${QET_DIR}/sources/wiringrules.cpp
   ${QET_DIR}/sources/conductorrouter.h

@@ -23,6 +23,9 @@
 #include <properties/potentialtypes.h>
 
 #include <QWidget>
+
+class QComboBox;
+class QDoubleSpinBox;
 class QTextOrientationSpinBoxWidget;
 class QComboBox;
 class QPushButton;
@@ -60,11 +63,20 @@ class ConductorPropertiesWidget : public QWidget
 		QComboBox *autonumComboBox() const;
 		QPushButton *editAutonumPushButton() const;
 		void pickColorCode(const QString &text);
+		void pickTrackStyle();
+
+			/// The corner radius and the line size of the track style,
+			/// in px (@see pickTrackStyle)
+		static constexpr qreal trackStyleCornerRadius = 40;
+		static constexpr qreal trackStyleLineSize = 2;
 
 	signals:
 			/// A colour code was picked from the list: the drawn colour
 			/// changed with it, in one go
 		void colorCodePicked();
+			/// The track style was picked: routing, corners and line
+			/// size changed together, in one go
+		void trackStylePicked();
 
 	private:
 		void initWidget();
@@ -106,6 +118,11 @@ class ConductorPropertiesWidget : public QWidget
 			/// Pixels per millimetre of the project when the width is in mm
 		qreal m_px_per_mm = 0;
 		QComboBox *m_cond_size_presets = nullptr;
+			/// How the wire runs, and the radius of its corners
+			/// (@see ConductorProperties::Routing)
+		QComboBox *m_routing_cb = nullptr;
+		QDoubleSpinBox *m_corner_radius_sb = nullptr;
+		void addRoutingFields();
 		void setSizeInMm(qreal px_per_mm);
 		void showCondSize(qreal px);
 		qreal condSizePx() const;

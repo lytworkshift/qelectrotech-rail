@@ -17,6 +17,7 @@
 */
 #include "conductorsegment.h"
 #include <QDebug>
+#include <QLineF>
 
 /**
 	Constructeur
@@ -523,8 +524,11 @@ qreal ConductorSegment::length() const
 {
 	if (isHorizontal()) {
 		return(secondPoint().x() - firstPoint().x());
-	} else {
+	} else if (isVertical()) {
 		return(secondPoint().y() - firstPoint().y());
+	} else {
+			//A slanted segment of a track wire
+		return(QLineF(firstPoint(), secondPoint()).length());
 	}
 }
 

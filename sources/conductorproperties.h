@@ -159,6 +159,21 @@ class ConductorProperties
 			/// Lengths of the dashes, used only when enabled
 		ConductorDashPattern m_dash_pattern;
 
+			/**
+				@brief The Routing enum
+				How a conductor runs between its terminals.
+				Orthogonal: horizontal and vertical segments, as every
+				conductor made before this existed.
+				Track: straight lines at any angle, from one terminal
+				through the bends the user puts on it to the other, the
+				way the tracks of a rail yard are drawn.
+			*/
+		enum class Routing { Orthogonal, Track };
+		Routing m_routing = Routing::Orthogonal;
+			/// Radius of the curve drawn in place of each corner, in
+			/// drawing units; 0 keeps the corners square
+		qreal m_corner_radius = 0;
+
 		SingleLineProperties singleLineProperties;
 
 		// methods
@@ -168,6 +183,13 @@ class ConductorProperties
 		void toSettings(QSettings &, const QString & = QString()) const;
 		void fromSettings(QSettings &, const QString & = QString());
 		static QString typeToString(ConductorType);
+		static QString routingToString(Routing routing);
+		static Routing routingFromString(const QString &routing);
+		static qreal validCornerRadius(qreal radius);
+			/// The largest corner radius a wire takes
+		static constexpr qreal maxCornerRadius() {return 1000;}
+		ConductorProperties withShapeOf(
+				const ConductorProperties &other) const;
 		void applyForEqualAttributes(QList<ConductorProperties> list);
 		bool followDrawingStandard(bool iec);
 		void applyChanges(const ConductorProperties &before,
@@ -181,7 +203,8 @@ class ConductorProperties
 			/**
 				@brief sameValuesAs
 				Whether @p other holds every field this does, the block
-				of a global overwrite excepted. The comparisons that ask
+				of a global overwrite and the shape of the wire
+				(@see withShapeOf) excepted. The comparisons that ask
 				whether the wires of a potential all hold the same
 				properties must not be answered by that block, which
 				marks one wire and never travels

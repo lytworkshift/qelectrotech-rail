@@ -258,7 +258,8 @@ void makeWire(State &s, Terminal *a, Terminal *b, QUndoCommand *parent)
 	}
 	if (same) {
 			//A new conductor is never born blocking
-		conductor->setProperties(props.withoutBlock());
+		conductor->setProperties(props.withoutBlock()
+				.withShapeOf(conductor->properties()));
 	} else {
 		conductor->setProperties(diagram->defaultConductorProperties);
 			//An empty side of a function separated terminal element takes

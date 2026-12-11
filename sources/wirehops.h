@@ -32,10 +32,12 @@
 	is split. Kept free of any QGraphicsItem so the geometry can be tested
 	on its own.
 
-	Wires in QElectroTech are made of horizontal and vertical segments
-	only, so a crossing is a segment of one orientation passing through a
-	segment of the other, away from the ends of both. A wire that ends or
-	bends on another one is a junction, not a crossing, and never hops.
+	Square wires are made of horizontal and vertical segments, so a
+	crossing is a segment of one orientation passing through a segment of
+	the other, away from the ends of both. Track wires also have slanted
+	segments: where one crosses another segment, the segment nearer the
+	direction of the mode hops. A wire that ends or bends on another one
+	is a junction, not a crossing, and never hops.
 */
 namespace WireHops
 {
@@ -57,7 +59,8 @@ namespace WireHops
 							 Mode mode);
 	QPainterPath path(const QVector<QPointF> &wire,
 					  const QList<QPointF> &hops,
-					  Mode mode);
+					  Mode mode,
+					  qreal corner_radius = 0);
 }
 
 #endif // WIREHOPS_H

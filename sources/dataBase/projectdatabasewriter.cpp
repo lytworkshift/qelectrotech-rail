@@ -425,6 +425,16 @@ void writeConductors(QDomDocument &document, QDomElement &folio, const QSqlDatab
 			segment.setAttribute(QStringLiteral("length"), QStringLiteral("%1").arg(path.value(1).toDouble()));
 			conductor.appendChild(segment);
 		}
+			//The bends of a track wire, as Conductor::toXml() writes them
+		QSqlQuery bend(db);
+		bend.setForwardOnly(true);
+		bend.prepare(QStringLiteral("SELECT terminal, x, y FROM conductor_track_bend WHERE conductor_uuid = :uuid ORDER BY ord"));
+		bend.bindValue(QStringLiteral(":uuid"), wire);
+		bend.exec();
+		QList<TrackBends::Bend> bends;
+		while (bend.next())
+			bends.append({bend.value(0).toInt(), QPointF(bend.value(1).toDouble(), bend.value(2).toDouble())});
+		TrackBends(bends).toXml(document, conductor);
 		conductor.appendChild(sequenceOf(db, wire).toXml(document));
 
 		QSqlQuery properties(db);

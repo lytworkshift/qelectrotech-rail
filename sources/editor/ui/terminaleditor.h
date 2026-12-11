@@ -19,6 +19,8 @@
 #define TERMINALEDITOR_H
 
 #include <QWidget>
+
+class QDoubleSpinBox;
 #include <editor/elementitemeditor.h>
 
 #ifdef BUILD_WITHOUT_KF
@@ -57,6 +59,7 @@ class TerminalEditor : public ElementItemEditor
 		void updateJunctionVisibility();
 		void posEdited();
 		void orientationEdited();
+		void angleEdited();
 		void nameEdited();
 		void typeEdited();
 		void potentialEdited();
@@ -73,6 +76,8 @@ class TerminalEditor : public ElementItemEditor
 	void useMasterLabelEdited();
 	void masterLabelIndexEdited();
 	bool updateMasterLabelVisibility();
+	void pushDirection(const QVariant &orientation, qreal angle,
+			   const QString &text);
 
 	private:
 		Ui::TerminalEditor *ui;
@@ -80,6 +85,11 @@ class TerminalEditor : public ElementItemEditor
 										 m_change_connections;
 		PartTerminal *m_part = nullptr;
 		bool m_locked = false;
+			/// The direction of a terminal pointing elsewhere than
+			/// north, east, south or west (@see TerminalData::m_angle)
+		QDoubleSpinBox *m_angle_sb = nullptr;
+			/// The angle the box was given, as it shows it
+		double m_shown_angle = -1;
 #ifdef BUILD_WITHOUT_KF
 		QPushButton *m_color_pb;
 #else

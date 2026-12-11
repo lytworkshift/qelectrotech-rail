@@ -22,6 +22,7 @@
 #include <dataBase/conductorlayout.h>
 #include <dataBase/conductorpath.h>
 #include <properties/potentialtypes.h>
+#include <trackbends.h>
 
 #include <QElapsedTimer>
 #include <QGraphicsPathItem>
@@ -140,6 +141,10 @@ class Conductor : public QGraphicsObject
 		const QList<ConductorSegment *> segmentsList() const;
 		bool moveSegment(int index, qreal dx, qreal dy);
 		bool setPathPoints(const QList<QPointF> &scene_points);
+		bool isTrack() const;
+		TrackBends trackBends() const { return m_track_bends; }
+		void setTrackBends(const TrackBends &bends);
+		QVector<QPointF> cornerHandlerPoints() const;
 
 		void setPropertyToPotential(
 				const ConductorProperties &property,
@@ -155,6 +160,10 @@ class Conductor : public QGraphicsObject
 			/// The segments toXml() writes for this wire (none if the user
 			/// did not reshape it), from its own members, never from the store
 		ConductorPath ownPath() const;
+			/// The bends toXml() writes for this wire (none unless it is a
+			/// track), from its own members, never from the store
+		TrackBends ownTrackBends() const
+		{return isTrack() ? m_track_bends : TrackBends();}
 		void storePath();
 			/// The order wires were made in this session: a project's are
 			/// made in the order its file lists them
@@ -257,6 +266,14 @@ class Conductor : public QGraphicsObject
 				QGraphicsSceneMouseEvent *event);
 		void addHandler();
 		void removeHandler();
+		void trackHandlerPressEvent(QetGraphicsHandlerItem *qghi);
+		void trackHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
+								   QGraphicsSceneMouseEvent *event);
+		void trackHandlerReleaseEvent();
+		void cornerHandlerPressEvent(QetGraphicsHandlerItem *qghi);
+		void cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
+									QGraphicsSceneMouseEvent *event);
+		void cornerHandlerReleaseEvent();
 		
 		
 		QVector<QetGraphicsHandlerItem *> m_handler_vector;
@@ -316,9 +333,27 @@ class Conductor : public QGraphicsObject
 		static QBrush conductor_brush;
 		static bool pen_and_brush_initialized;
 		QPainterPath m_path;
-	
+			/// The bends of a track wire, kept when it is turned back
+			/// into an orthogonal one so turning it into a track again
+			/// finds them
+		TrackBends m_track_bends;
+			/// The bends of a track wire as they were when the user
+			/// started moving one, and the bend moved, for its undo
+		TrackBends m_track_bends_before;
+		int m_moved_bend = -1;
+			/// The handles that resize the curve of the corners
+		QVector<QetGraphicsHandlerItem *> m_corner_handlers;
+			/// The properties when the user started resizing the curves,
+			/// for the undo
+		ConductorProperties m_properties_before;
+			/// The corner whose curve the user resizes, -1 when none
+		int m_moved_corner = -1;
+
 	private:
 		void segmentsToPath();
+		void generateTrackPath();
+		bool showsCornerHandlers() const;
+		qreal cornerHandleGap() const;
 		void saveProfile(bool = true);
 		void generateConductorPath(const QPointF &, Qet::Orientation, const QPointF &, Qet::Orientation);
 		void updateConductorPath(const QPointF &, Qet::Orientation, const QPointF &, Qet::Orientation);

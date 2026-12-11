@@ -37,6 +37,7 @@
 #include "element.h"
 #include <QetGraphicsItemModeler/qetgraphicshandleritem.h>
 #include <utils/qetutils.h>
+#include <wirecorners.h>
 #include <wirehops.h>
 #include <QSettings>
 #include <QtMath>
@@ -217,7 +218,9 @@ void Conductor::updatePath(const QRectF &rect) {
 	QPointF p1, p2;
 	p1 = terminal1 -> dockConductor();
 	p2 = terminal2 -> dockConductor();
-	if (segmentsCount() && !conductor_profiles[currentPathType()].isNull())
+	if (isTrack())
+		generateTrackPath();
+	else if (segmentsCount() && !conductor_profiles[currentPathType()].isNull())
 		updateConductorPath(p1, terminal1 -> orientation(), p2, terminal2 -> orientation());
 	else
 		generateConductorPath(p1, terminal1 -> orientation(), p2, terminal2 -> orientation());
@@ -231,36 +234,68 @@ void Conductor::updatePath(const QRectF &rect) {
 */
 void Conductor::segmentsToPath()
 {
-	QPainterPath path;
-
-	if (segments == nullptr)
-		setPath(path);
-
-		//Start the path
-	path.moveTo(segments -> firstPoint());
-		//Each segments
-	ConductorSegment *segment = segments;
-	while(segment -> hasNextSegment()) {
-		path.lineTo(segment -> secondPoint());
-		segment = segment -> nextSegment();
-	}
-		//Finish the path
-	path.lineTo(segment -> secondPoint());
-
-	setPath(path);
+		//Through each point, with a curve at each corner if the wire
+		//has a corner radius
+	const QList<QPointF> points = segmentsToPoints();
+	setPath(WireCorners::path(QVector<QPointF>(points.begin(), points.end()),
+							  m_properties.m_corner_radius));
 	storePath();
 
 		//If conductor is selected and he's not being modified
 		//we update the position of the handlers
-	if (isSelected() && !m_moving_segment)
+	if (isSelected() && !m_moving_segment && m_moved_corner < 0)
 	{
-		if(handlerPoints().size() == m_handler_vector.size())
+		if(handlerPoints().size() == m_handler_vector.size()
+		   && cornerHandlerPoints().size() == m_corner_handlers.size())
 			adjustHandlerPos();
 		else
 		{
 			removeHandler();
 			addHandler();
 		}
+	}
+}
+
+/**
+	@brief Conductor::isTrack
+	@return true if this wire runs straight at any angle, through the bends
+	the user put on it, rather than in horizontal and vertical segments
+	(@see ConductorProperties::Routing)
+*/
+bool Conductor::isTrack() const
+{
+	return m_properties.m_routing == ConductorProperties::Routing::Track;
+}
+
+/**
+	@brief Conductor::generateTrackPath
+	Build the path of a track wire: straight from the docking point of
+	terminal 1, through each bend, to the docking point of terminal 2
+*/
+void Conductor::generateTrackPath()
+{
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	const QVector<QPointF> wire = m_track_bends.wire(start, end);
+	pointsToSegments(QList<QPointF>(wire.begin(), wire.end()));
+	segmentsToPath();
+}
+
+/**
+	@brief Conductor::setTrackBends
+	Give this wire @p bends : a track wire runs through them at once
+	(@see ChangeTrackBendsCommand)
+*/
+void Conductor::setTrackBends(const TrackBends &bends)
+{
+	m_track_bends = bends;
+	if (!isTrack())
+		return;
+	updatePath();
+	if (isSelected())
+	{
+		removeHandler();
+		addHandler();
 	}
 }
 
@@ -644,7 +679,10 @@ void Conductor::paint(QPainter *painter, const QStyleOptionGraphicsItem *options
 	if (endsTouch())
 		return;
 	painter -> save();
-	painter -> setRenderHint(QPainter::Antialiasing, false);
+		//A slanted line or a curve is drawn smooth; the square wires
+		//stay as sharp as they always were
+	painter -> setRenderHint(QPainter::Antialiasing,
+							 isTrack() || m_properties.m_corner_radius > 0);
 
 		// Set the color of conductor
 		//In the dark mode a red pick and a blue highlight would look like
@@ -963,10 +1001,11 @@ bool Conductor::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
 	{
 		QetGraphicsHandlerItem *qghi = qgraphicsitem_cast<QetGraphicsHandlerItem *>(watched);
 
-		if(m_handler_vector.contains(qghi)) //Handler must be in m_vector_index, then we can start resize
+		const bool corner = m_corner_handlers.contains(qghi);
+		if(corner || m_handler_vector.contains(qghi)) //Handler must be in m_vector_index, then we can start resize
 		{
 			m_vector_index = m_handler_vector.indexOf(qghi);
-			if (m_vector_index != -1)
+			if (corner || m_vector_index != -1)
 			{
 				if(event->type() == QEvent::GraphicsSceneMousePress) //Click
 				{
@@ -1023,6 +1062,13 @@ void Conductor::adjustHandlerPos()
 		for (int i = 0 ; i < points_vector.size() ; ++i)
 			m_handler_vector.at(i)->setPos(points_vector.at(i));
 	}
+
+	if (m_corner_handlers.size() == cornerHandlerPoints().size())
+	{
+		const QVector<QPointF> corner_points = mapToScene(cornerHandlerPoints());
+		for (int i = 0 ; i < corner_points.size() ; ++i)
+			m_corner_handlers.at(i)->setPos(corner_points.at(i));
+	}
 }
 
 /**
@@ -1033,6 +1079,15 @@ void Conductor::adjustHandlerPos()
 void Conductor::handlerMousePressEvent(QetGraphicsHandlerItem *qghi, QGraphicsSceneMouseEvent *event)
 {
 	Q_UNUSED(event);
+
+	if (m_corner_handlers.contains(qghi)) {
+		cornerHandlerPressEvent(qghi);
+		return;
+	}
+	if (isTrack()) {
+		trackHandlerPressEvent(qghi);
+		return;
+	}
 
 		//we get the segment corresponding to the handler
 	if (m_vector_index > -1)
@@ -1045,6 +1100,8 @@ void Conductor::handlerMousePressEvent(QetGraphicsHandlerItem *qghi, QGraphicsSc
 		for(QetGraphicsHandlerItem *handler : m_handler_vector)
 			if(handler != qghi)
 				handler->hide();
+		for (QetGraphicsHandlerItem *handler : std::as_const(m_corner_handlers))
+			handler -> hide();
 	}
 }
 
@@ -1055,6 +1112,14 @@ void Conductor::handlerMousePressEvent(QetGraphicsHandlerItem *qghi, QGraphicsSc
 */
 void Conductor::handlerMouseMoveEvent(QetGraphicsHandlerItem *qghi, QGraphicsSceneMouseEvent *event)
 {
+	if (m_moved_corner >= 0) {
+		cornerHandlerMoveEvent(qghi, event);
+		return;
+	}
+	if (isTrack()) {
+		trackHandlerMoveEvent(qghi, event);
+		return;
+	}
 	if (m_moving_segment)
 	{
 			//Snap the mouse pos to grid
@@ -1085,6 +1150,15 @@ void Conductor::handlerMouseReleaseEvent(QetGraphicsHandlerItem *qghi, QGraphics
 {
 	Q_UNUSED(event);
 	Q_UNUSED(qghi);
+
+	if (m_moved_corner >= 0) {
+		cornerHandlerReleaseEvent();
+		return;
+	}
+	if (isTrack()) {
+		trackHandlerReleaseEvent();
+		return;
+	}
 
 	m_vector_index = -1;
 
@@ -1117,6 +1191,25 @@ void Conductor::addHandler()
 			handler->installSceneEventFilter(this);
 			handler->setZValue(this->zValue()+1);
 		}
+			//On a track wire, the handles after its bends stand in the
+			//middle of each straight part: moving one makes a bend there
+		const int bend_count = m_track_bends.count();
+		if (isTrack())
+			for (int i = bend_count ; i < m_handler_vector.size() ; ++i)
+				m_handler_vector.at(i)->setColor(Qt::darkGreen);
+	}
+
+	if (m_corner_handlers.isEmpty() && scene() && showsCornerHandlers())
+	{
+		m_corner_handlers = QetGraphicsHandlerItem::handlerForPoint(mapToScene(cornerHandlerPoints()), QETUtils::graphicsHandlerSize(this));
+
+		for(QetGraphicsHandlerItem *handler : m_corner_handlers)
+		{
+			handler->setColor(Qt::magenta);
+			scene()->addItem(handler);
+			handler->installSceneEventFilter(this);
+			handler->setZValue(this->zValue()+1);
+		}
 	}
 }
 
@@ -1131,6 +1224,224 @@ void Conductor::removeHandler()
 		qDeleteAll(m_handler_vector);
 		m_handler_vector.clear();
 	}
+	if (!m_corner_handlers.isEmpty())
+	{
+		qDeleteAll(m_corner_handlers);
+		m_corner_handlers.clear();
+	}
+}
+
+/**
+	@brief Conductor::showsCornerHandlers
+	@return true if this wire shows the handles resizing the curve of its
+	corners: a track wire always, a square one once it has a curve, so
+	nothing is added to the wires drawn as they always were
+*/
+bool Conductor::showsCornerHandlers() const
+{
+	return isTrack() || m_properties.m_corner_radius > 0;
+}
+
+/**
+	@brief Conductor::cornerHandlerPoints
+	@return where the handles resizing the curve of each corner stand
+	(@see WireCorners::handle)
+*/
+QVector<QPointF> Conductor::cornerHandlerPoints() const
+{
+	QVector<QPointF> handles;
+	if (!showsCornerHandlers())
+		return handles;
+	const QList<QPointF> points = segmentsToPoints();
+	const QVector<QPointF> wire = WireCorners::simplified(
+				QVector<QPointF>(points.begin(), points.end()));
+	for (const auto &corner : WireCorners::corners(wire, m_properties.m_corner_radius))
+		handles.append(WireCorners::handle(corner, cornerHandleGap()));
+	return handles;
+}
+
+/**
+	@brief Conductor::cornerHandleGap
+	@return the distance from a curve to the handle resizing it: a handle
+	and a half on the screen, whatever the zoom, so it stays clear of the
+	handle of a bend of a track at the same corner
+*/
+qreal Conductor::cornerHandleGap() const
+{
+	qreal zoom = 1;
+	if (diagram() && !diagram() -> views().isEmpty())
+		zoom = diagram() -> views().constFirst() -> transform().m11();
+	const qreal handle_size = QETUtils::graphicsHandlerSize(
+				const_cast<Conductor *>(this));
+	return qMax(WireCorners::handle_gap, 1.5 * handle_size / qMax(zoom, 0.01));
+}
+
+/**
+	@brief Conductor::trackHandlerPressEvent
+	The user starts moving a bend of this track wire, or the handle in the
+	middle of a straight part, which makes a new bend there
+*/
+void Conductor::trackHandlerPressEvent(QetGraphicsHandlerItem *qghi)
+{
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	QVector<QPointF> bends = m_track_bends.points(start, end);
+	m_track_bends_before = m_track_bends;
+	m_moved_bend = m_vector_index;
+	if (m_moved_bend >= bends.size())
+	{
+			//Straight part n runs from bend n - 1 to bend n
+		m_moved_bend -= bends.size();
+		bends.insert(m_moved_bend, mapFromScene(qghi -> scenePos()));
+		m_track_bends = TrackBends::fromPoints(bends, start, end);
+	}
+
+	qghi -> setColor(Qt::cyan);
+	m_moving_segment = true;
+	before_mov_text_pos_ = m_text_item -> pos();
+	for (QetGraphicsHandlerItem *handler : std::as_const(m_handler_vector))
+		if (handler != qghi)
+			handler -> hide();
+	for (QetGraphicsHandlerItem *handler : std::as_const(m_corner_handlers))
+		handler -> hide();
+}
+
+/**
+	@brief Conductor::trackHandlerMoveEvent
+	Move the bend being moved to the mouse, on the grid
+*/
+void Conductor::trackHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
+									  QGraphicsSceneMouseEvent *event)
+{
+	if (m_moved_bend < 0)
+		return;
+
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	QVector<QPointF> bends = m_track_bends.points(start, end);
+	if (m_moved_bend >= bends.size())
+		return;
+	const QPointF pos = Diagram::snapToGrid(mapFromScene(event -> scenePos()));
+	bends[m_moved_bend] = pos;
+	m_track_bends = TrackBends::fromPoints(bends, start, end);
+
+	generateTrackPath();
+	calculateTextItemPosition();
+	qghi -> setPos(mapToScene(pos));
+}
+
+/**
+	@brief Conductor::trackHandlerReleaseEvent
+	The bend is where the user wants it: a bend left on the straight line
+	between its neighbours goes, and the change is one undo step
+*/
+void Conductor::trackHandlerReleaseEvent()
+{
+	m_vector_index = -1;
+		//A release with no bend being moved, as after the press of a
+		//double-click, changes nothing
+	if (m_moved_bend < 0)
+		return;
+	m_moved_bend = -1;
+	m_moving_segment = false;
+
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	m_track_bends = m_track_bends.withoutStraightBends(start, end);
+	generateTrackPath();
+	calculateTextItemPosition();
+
+	Diagram *dia = diagram();
+	if (dia && m_track_bends != m_track_bends_before)
+	{
+		auto *undo_object = new ChangeTrackBendsCommand(
+					this, m_track_bends_before, m_track_bends);
+		undo_object -> setConductorTextItemMove(before_mov_text_pos_,
+												m_text_item -> pos());
+		dia -> undoStack().push(undo_object);
+	}
+	removeHandler();
+	addHandler();
+}
+
+/**
+	@brief Conductor::cornerHandlerPressEvent
+	The user starts resizing the curve of the corners of this wire
+*/
+void Conductor::cornerHandlerPressEvent(QetGraphicsHandlerItem *qghi)
+{
+	m_moved_corner = m_corner_handlers.indexOf(qghi);
+	m_properties_before = m_properties;
+	qghi -> setColor(Qt::cyan);
+	for (QetGraphicsHandlerItem *handler : std::as_const(m_handler_vector))
+		handler -> hide();
+	for (QetGraphicsHandlerItem *handler : std::as_const(m_corner_handlers))
+		if (handler != qghi)
+			handler -> hide();
+}
+
+/**
+	@brief Conductor::cornerHandlerMoveEvent
+	Give the corners the radius that brings the handle to the mouse; every
+	corner of the wire takes it
+*/
+void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
+									   QGraphicsSceneMouseEvent *event)
+{
+	const QList<QPointF> points = segmentsToPoints();
+	const QVector<QPointF> wire = WireCorners::simplified(
+				QVector<QPointF>(points.begin(), points.end()));
+	const QList<WireCorners::Corner> corners = WireCorners::corners(
+				wire, m_properties.m_corner_radius);
+	if (m_moved_corner < 0 || m_moved_corner >= corners.size())
+		return;
+
+		//Drawn as the user drags, written by the undo step at the end.
+		//Whole pixels, and no more than the properties of a wire show
+	const qreal radius = WireCorners::radiusForHandle(
+				corners.at(m_moved_corner), mapFromScene(event -> scenePos()),
+				cornerHandleGap());
+	m_properties.m_corner_radius = ConductorProperties::validCornerRadius(
+				qRound(qMin(radius, ConductorProperties::maxCornerRadius())));
+	segmentsToPath();
+	calculateTextItemPosition();
+	update();
+
+	const QList<WireCorners::Corner> resized = WireCorners::corners(
+				wire, m_properties.m_corner_radius);
+	if (m_moved_corner < resized.size())
+		qghi -> setPos(mapToScene(WireCorners::handle(
+					resized.at(m_moved_corner), cornerHandleGap())));
+}
+
+/**
+	@brief Conductor::cornerHandlerReleaseEvent
+	The new radius is one undo step, like any change of the properties
+*/
+void Conductor::cornerHandlerReleaseEvent()
+{
+	m_moved_corner = -1;
+	const ConductorProperties after = m_properties;
+	m_properties = m_properties_before;
+	Diagram *dia = diagram();
+	if (dia && after != m_properties_before)
+	{
+			//In a step of its own, so two drags are two undo steps:
+			//a QPropertyUndoCommand alone merges with the one before
+		auto *undo = new QUndoCommand(
+					tr("Resize the curves of a wire", "undo caption"));
+		new QPropertyUndoCommand(this, "properties",
+					 QVariant::fromValue(m_properties_before),
+					 QVariant::fromValue(after), undo);
+		dia -> undoStack().push(undo);
+	}
+	else
+	{
+		segmentsToPath();
+		calculateTextItemPosition();
+	}
+	removeHandler();
+	addHandler();
 }
 
 /**
@@ -1378,7 +1689,9 @@ QDomElement Conductor::toXml(QDomDocument &dom_document,
 
 	// on n'exporte les segments du conducteur que si ceux-ci ont
 	// ete modifies par l'utilisateur
-	if (modified_path)
+	// A track wire has slanted segments, which no orthogonal path can
+	// read back: its bends are written instead
+	if (modified_path && !isTrack())
 	{
 		// parcours et export des segments
 		QDomElement current_segment;
@@ -1390,6 +1703,8 @@ QDomElement Conductor::toXml(QDomDocument &dom_document,
 			dom_element.appendChild(current_segment);
 		}
 	}
+	if (isTrack())
+		m_track_bends.toXml(dom_document, dom_element);
 
 	QDomElement dom_seq = m_autoNum_seq.toXml(dom_document);
 	dom_element.appendChild(dom_seq);
@@ -1415,6 +1730,9 @@ QDomElement Conductor::toXml(QDomDocument &dom_document,
 	@return true if generate path success else return false
 */
 bool Conductor::pathFromXml(const QDomElement &e) {
+		//Used once the properties say the wire is a track
+	m_track_bends = TrackBends::fromXml(e);
+
 	// parcourt les elements XML "segment" et en extrait deux listes de longueurs
 	// les segments non valides sont ignores
 	QList<qreal> segments_x, segments_y;
@@ -1498,6 +1816,18 @@ bool Conductor::pathFromXml(const QDomElement &e) {
 */
 QVector<QPointF> Conductor::handlerPoints() const
 {
+		//A track wire: each bend, then the middle of each straight part
+	if (isTrack())
+	{
+		const QList<QPointF> wire = segmentsToPoints();
+		QVector<QPointF> points;
+		for (int i = 1 ; i < wire.size() - 1 ; ++i)
+			points.append(wire.at(i));
+		for (int i = 0 ; i < wire.size() - 1 ; ++i)
+			points.append((wire.at(i) + wire.at(i + 1)) / 2);
+		return points;
+	}
+
 	QList <ConductorSegment *> sl = segmentsList();
 	if (sl.size() >= 3)
 	{
@@ -1544,7 +1874,7 @@ const QList<ConductorSegment *> Conductor::segmentsList() const
 bool Conductor::moveSegment(int index, qreal dx, qreal dy)
 {
 	const QList<ConductorSegment *> segs = segmentsList();
-	if (index < 0 || index >= segs.count()) return false;
+	if (isTrack() || index < 0 || index >= segs.count()) return false;
 
 	before_mov_text_pos_ = m_text_item->pos();
 	ConductorSegment *seg = segs.at(index);
@@ -1569,7 +1899,7 @@ bool Conductor::moveSegment(int index, qreal dx, qreal dy)
 */
 bool Conductor::setPathPoints(const QList<QPointF> &scene_points)
 {
-	if (scene_points.size() < 2 || !terminal1 || !terminal2) return false;
+	if (isTrack() || scene_points.size() < 2 || !terminal1 || !terminal2) return false;
 	const auto isNear = [](const QPointF &a, const QPointF &b) {
 		return qAbs(a.x() - b.x()) < 0.5 && qAbs(a.y() - b.y()) < 0.5;
 	};
@@ -1684,7 +2014,12 @@ QPointF Conductor::posForText(Qt::Orientations &flag)
 		}
 	} else { //Return the point at the middle of longest segment.
 		p1 = longest_segment->middle();
-		flag = (longest_segment->isHorizontal())? Qt::Horizontal : Qt::Vertical;
+			//A slanted part of a track wire takes the text of the
+			//direction it is nearer to
+		const QPointF run = longest_segment->secondPoint() - longest_segment->firstPoint();
+		flag = (longest_segment->isHorizontal()
+				|| (!longest_segment->isVertical() && qAbs(run.x()) >= qAbs(run.y())))
+				? Qt::Horizontal : Qt::Vertical;
 	}
 	return p1;
 }
@@ -2162,6 +2497,9 @@ int Conductor::getSign(const qreal &value) {
 */
 void Conductor::setProfile(const ConductorProfile &cp, Qt::Corner path_type) {
 	conductor_profiles[path_type] = cp;
+		//A track wire keeps the profile for when it is square again
+	if (isTrack())
+		return;
 	// si le type de trajet correspond a l'actuel
 	if (currentPathType() == path_type) {
 		if (conductor_profiles[path_type].isNull()) {
@@ -2317,7 +2655,18 @@ void Conductor::setProperties(const ConductorProperties &property)
 	const QList<Conductor *> old_run = cornerChain();
 	QString formula = m_properties.m_formula;
 	const QString function = m_properties.m_function;
+	const bool path_changes = m_properties.m_routing != property.m_routing
+			|| m_properties.m_corner_radius != property.m_corner_radius;
 	m_properties = property;
+	if (path_changes && terminal1 && terminal2)
+	{
+		updatePath();
+		if (isSelected())
+		{
+			removeHandler();
+			addHandler();
+		}
+	}
 
 	if (!m_properties.m_formula.isEmpty())
 	{
@@ -2443,7 +2792,7 @@ void Conductor::storeLayout()
 ConductorPath Conductor::ownPath() const
 {
 	ConductorPath path;
-	if (!modified_path) return path;
+	if (!modified_path || isTrack()) return path;
 	for (const ConductorSegment *segment = segments ; segment ; segment = segment -> hasNextSegment() ? segment -> nextSegment() : nullptr)
 		path.append({segment -> isHorizontal(), savedSegmentLength(segment -> length())});
 	return path;
@@ -2451,7 +2800,8 @@ ConductorPath Conductor::ownPath() const
 
 /**
 	@brief Conductor::storePath
-	Write this wire's segments to its project's store, once it is placed.
+	Write this wire's segments, and the bends of a track, to its project's
+	store, once it is placed.
 	Called wherever the segments are rebuilt (segmentsToPath()) and wherever
 	the wire stops being a reshaped one without that.
 */
@@ -2461,7 +2811,10 @@ void Conductor::storePath()
 	QETProject *project = d ? d->project() : nullptr;
 	projectDataBase *store = project ? project->dataBase() : nullptr;
 	if (store && store->hasConductorProperties(m_uuid) && store->placedConductorCount(m_uuid) == 1)
+	{
 		store->storeConductorPath(m_uuid, ownPath());
+		store->storeConductorTrackBends(m_uuid, ownTrackBends());
+	}
 }
 
 /**
@@ -2986,7 +3339,8 @@ QPainterPath Conductor::paintedPath() const
 		for (const QPointF &hop : scene_hops) {
 			hops.append(mapFromScene(hop));
 		}
-		m_hops_path = WireHops::path(QVector<QPointF>(points.begin(), points.end()), hops, mode);
+		m_hops_path = WireHops::path(QVector<QPointF>(points.begin(), points.end()),
+									 hops, mode, m_properties.m_corner_radius);
 	}
 	return m_hops_path;
 }
@@ -3174,6 +3528,9 @@ ConductorProfilesGroup Conductor::profiles() const
 */
 void Conductor::setProfiles(const ConductorProfilesGroup &cpg) {
 	conductor_profiles = cpg;
+		//A track wire keeps the profiles for when it is square again
+	if (isTrack())
+		return;
 	if (conductor_profiles[currentPathType()].isNull()) {
 		generateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
 		modified_path = false;

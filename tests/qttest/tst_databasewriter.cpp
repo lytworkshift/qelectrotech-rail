@@ -145,6 +145,60 @@ private slots:
 			//in front of it): the lines must match, not their indentation
 		QCOMPARE(trimmedLines(written), trimmedLines(original));
 	}
+
+	// A track wire with a curve and a bend, on a folio left unbuilt: its
+	// bends come back from the database, and scripts read them
+	void trackWire()
+	{
+		QFile source(QFINDTESTDATA("fixtures/wiring_list_arrows.qet"));
+		QVERIFY(source.open(QIODevice::ReadOnly | QIODevice::Text));
+		QString text = QString::fromUtf8(source.readAll());
+		const QString wire = QStringLiteral("{9712b002-7e13-49f3-88be-bab32f3afd47}");
+		const int conductor = text.lastIndexOf(QLatin1String("<conductor "),
+											   text.indexOf(wire));
+		QVERIFY(conductor > 0);
+		text.insert(conductor + int(qstrlen("<conductor ")),
+					QStringLiteral("routing=\"track\" corner_radius=\"8\" "));
+		text.insert(text.indexOf(QLatin1Char('>'), conductor) + 1,
+					QStringLiteral("<trackbend terminal=\"1\" x=\"20\" y=\"-30\"/>"));
+		const QString work = m_dir.filePath(QStringLiteral("track%1").arg(m_run++));
+		QDir().mkpath(work + QStringLiteral("/home"));
+		const QString project = work + QStringLiteral("/track.qet");
+		QFile out(project);
+		QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Text));
+		out.write(text.toUtf8());
+		out.close();
+
+		for (bool eager : {false, true}) {
+			QByteArray original, written;
+			roundTrip(project, QString(), eager, &original, &written);
+			QVERIFY(original.contains("<trackbend"));
+			QVERIFY2(original == written, qPrintable(firstDifference(original, written)));
+		}
+
+			// The bend is held 20 right and 30 up from the first terminal
+		QFile js(work + QStringLiteral("/read.js"));
+		QVERIFY(js.open(QIODevice::WriteOnly));
+		js.write(QStringLiteral(
+			"var w = '%1';\n"
+			"for (var f = 0; f < qet.folioCount(); ++f) {\n"
+			"  if (qet.conductorUuids(f).indexOf(w) < 0) continue;\n"
+			"  var b = qet.conductorTrackBends(f, w);\n"
+			"  var e = qet.conductorPath(f, w);\n"
+			"  qet.log('ROUTING ' + qet.conductorPropertyByUuid(f, w, 'routing')"
+			" + ' ' + qet.conductorPropertyByUuid(f, w, 'corner_radius'));\n"
+			"  qet.log('BENDS ' + b.length + ' ' + b[0].terminal + ' '"
+			" + (b[0].x - e[0].x) + ' ' + (b[0].y - e[0].y));\n"
+			"  qet.log('PATH ' + e.length + ' ' + (e[1].x == b[0].x && e[1].y == b[0].y));\n"
+			"}\n").arg(wire).toUtf8());
+		js.close();
+		QString log;
+		QVERIFY(runQet({QStringLiteral("--run"), js.fileName(), project},
+					   work + QStringLiteral("/home"), false, &log));
+		QVERIFY2(log.contains(QStringLiteral("ROUTING track 8")), qPrintable(log.right(2000)));
+		QVERIFY2(log.contains(QStringLiteral("BENDS 1 1 20 -30")), qPrintable(log.right(2000)));
+		QVERIFY2(log.contains(QStringLiteral("PATH 3 true")), qPrintable(log.right(2000)));
+	}
 };
 
 QTEST_GUILESS_MAIN(tst_databasewriter)

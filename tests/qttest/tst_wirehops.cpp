@@ -111,6 +111,96 @@ private slots:
 				 (QList<QPointF>{{50, 0}, {60, 0}}));
 	}
 
+	void slantedCrossing_data()
+	{
+		QTest::addColumn<QVector<QPointF>>("wire");
+		QTest::addColumn<QVector<QPointF>>("other");
+		QTest::addColumn<int>("mode");
+		QTest::addColumn<QList<QPointF>>("expected");
+
+		const int h = int(Mode::Horizontal), v = int(Mode::Vertical);
+			// A track leg at about 30 degrees, crossing x = 50 at y = 0
+		const auto leg = line({0, 29}, {100, -29});
+		const auto vertical = line({50, -40}, {50, 40});
+		const auto horizontal = line({0, 0}, {100, 0});
+
+		QTest::newRow("slanted over a vertical") << leg << vertical << h << QList<QPointF>{{50, 0}};
+		QTest::newRow("vertical under a slanted") << vertical << leg << h << QList<QPointF>();
+		QTest::newRow("horizontal over a slanted") << horizontal << leg << h << QList<QPointF>{{50, 0}};
+		QTest::newRow("slanted under a horizontal") << leg << horizontal << h << QList<QPointF>();
+		QTest::newRow("vertical mode, vertical over a slanted") << vertical << leg << v << QList<QPointF>{{50, 0}};
+		QTest::newRow("vertical mode, slanted under a vertical") << leg << vertical << v << QList<QPointF>();
+		QTest::newRow("slanted, other ends on it") << leg << line({50, 0}, {50, 40}) << h << QList<QPointF>();
+		QTest::newRow("slanted, misses") << leg << line({150, -40}, {150, 40}) << h << QList<QPointF>();
+		QTest::newRow("slanted, too near its end") << leg << line({2, -40}, {2, 40}) << h << QList<QPointF>();
+	}
+
+	void slantedCrossing()
+	{
+		QFETCH(QVector<QPointF>, wire);
+		QFETCH(QVector<QPointF>, other);
+		QFETCH(int, mode);
+		QFETCH(QList<QPointF>, expected);
+		const QList<QPointF> actual = WireHops::crossings(wire, {other}, Mode(mode));
+		QCOMPARE(actual.size(), expected.size());
+		for (int i = 0 ; i < actual.size() ; ++i) {
+			QVERIFY(QLineF(actual.at(i), expected.at(i)).length() < 0.01);
+		}
+	}
+
+	void equallySlantedWiresHopOnce()
+	{
+			// Mirrored legs crossing at (50, 0): exactly one of them hops
+		const auto rising = line({0, 40}, {100, -40});
+		const auto falling = line({0, -40}, {100, 40});
+		for (Mode mode : {Mode::Horizontal, Mode::Vertical}) {
+			const int hops = WireHops::crossings(rising, {falling}, mode).size()
+					+ WireHops::crossings(falling, {rising}, mode).size();
+			QCOMPARE(hops, 1);
+		}
+	}
+
+	void slantedPathArcs_data()
+	{
+		QTest::addColumn<QVector<QPointF>>("wire");
+		QTest::addColumn<int>("mode");
+
+		QTest::newRow("rising, horizontal mode") << line({0, 40}, {100, -40}) << int(Mode::Horizontal);
+		QTest::newRow("rising backwards") << line({100, -40}, {0, 40}) << int(Mode::Horizontal);
+		QTest::newRow("falling, horizontal mode") << line({0, -40}, {100, 40}) << int(Mode::Horizontal);
+		QTest::newRow("rising, vertical mode") << line({0, 40}, {100, -40}) << int(Mode::Vertical);
+		QTest::newRow("falling backwards, vertical mode") << line({100, 40}, {0, -40}) << int(Mode::Vertical);
+	}
+
+	void slantedPathArcs()
+	{
+		QFETCH(QVector<QPointF>, wire);
+		QFETCH(int, mode);
+
+		const QPointF hop(50, 0);
+		const QPainterPath path = WireHops::path(wire, {hop}, Mode(mode));
+		QCOMPARE(path.pointAtPercent(0), wire.first());
+		QVERIFY(QLineF(path.pointAtPercent(1), wire.last()).length() < 0.01);
+
+			// The arc bulges a hop radius off the line, on the mode's side:
+			// above for horizontal hops, on the right for vertical ones
+		const QLineF line(wire.first(), wire.last());
+		QPointF normal(line.dy(), -line.dx());
+		normal /= line.length();
+		const QPointF side = Mode(mode) == Mode::Horizontal ? QPointF(0, -1)
+															: QPointF(1, 0);
+		if (normal.x() * side.x() + normal.y() * side.y() < 0) {
+			normal = -normal;
+		}
+		qreal farthest = 0;
+		for (int i = 0 ; i <= 400 ; ++i) {
+			const QPointF offset = path.pointAtPercent(i / 400.0) - wire.first();
+			farthest = qMax(farthest, offset.x() * normal.x() + offset.y() * normal.y());
+		}
+		QVERIFY2(qAbs(farthest - WireHops::radius) < 0.05,
+				 qPrintable(QStringLiteral("arc height %1").arg(farthest)));
+	}
+
 	void pathWithoutHopsIsThePlainWire()
 	{
 		const QVector<QPointF> wire{{0, -40}, {0, 0}, {100, 0}};

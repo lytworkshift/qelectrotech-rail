@@ -17,6 +17,9 @@
 */
 #include "terminaldata.h"
 
+#include <QtMath>
+#include <cmath>
+
 #include <qetapp.h>
 #include <utils/qetutils.h>
 
@@ -86,6 +89,55 @@ void TerminalData::fromSettings(const QSettings &settings, const QString prefix)
 }
 
 /**
+	@brief TerminalData::outward
+	@return the unit vector from the terminal's point on the symbol
+	towards the point a wire docks to, in the symbol's own coordinates
+	(y going down)
+*/
+QPointF TerminalData::outward() const
+{
+	if (m_angle >= 0)
+	{
+		const qreal radians = qDegreesToRadians(m_angle);
+		return QPointF(qSin(radians), -qCos(radians));
+	}
+	switch (m_orientation) {
+		case Qet::North: return QPointF(0, -1);
+		case Qet::East : return QPointF(1, 0);
+		case Qet::South: return QPointF(0, 1);
+		case Qet::West : return QPointF(-1, 0);
+	}
+	return QPointF(0, -1);
+}
+
+/**
+	@brief TerminalData::normalizedAngle
+	@return @p angle in degrees, brought between 0 (included) and 360
+*/
+qreal TerminalData::normalizedAngle(qreal angle)
+{
+	qreal normalized = std::fmod(angle, 360.0);
+	if (normalized < 0)
+		normalized += 360.0;
+	return normalized >= 360.0 ? 0.0 : normalized;
+}
+
+/**
+	@brief TerminalData::nearestOrientation
+	@return the one of north, east, south and west nearest to @p angle,
+	in degrees clockwise from north; 45 degrees goes east, 135 south...
+*/
+Qet::Orientation TerminalData::nearestOrientation(qreal angle)
+{
+	switch (int(std::floor(normalizedAngle(angle) / 90.0 + 0.5)) % 4) {
+		case 1: return Qet::East;
+		case 2: return Qet::South;
+		case 3: return Qet::West;
+		default: return Qet::North;
+	}
+}
+
+/**
 	@brief TerminalData::toXml
 	Save properties to xml element
 	write the name, number, position and orientation of the terminal
@@ -112,6 +164,10 @@ QDomElement TerminalData::toXml(QDomDocument &xml_document) const
 
 	xml_element.setAttribute("orientation",
 				 Qet::orientationToString(m_orientation));
+		//Only written when set: a symbol whose terminals point north,
+		//east, south or west is saved exactly as before
+	if (m_angle >= 0)
+		xml_element.setAttribute("angle", QString::number(m_angle));
 
 	xml_element.setAttribute("type", typeToString(m_type));
 
@@ -182,6 +238,16 @@ bool TerminalData::fromXml (const QDomElement &xml_element)
 	// lit l'orientation de la borne
 	m_orientation = Qet::orientationFromString(
 				xml_element.attribute("orientation"));
+
+		//The direction of a terminal pointing elsewhere than the four
+	m_angle = -1;
+	bool angle_ok = false;
+	const qreal angle = xml_element.attribute("angle").toDouble(&angle_ok);
+	if (angle_ok && qIsFinite(angle))
+	{
+		m_angle = normalizedAngle(angle);
+		m_orientation = nearestOrientation(m_angle);
+	}
 
 	m_type = typeFromString(xml_element.attribute("type"));
 

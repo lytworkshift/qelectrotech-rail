@@ -93,24 +93,22 @@ void Terminal::init()
 {
 		//Calculate the docking point of the element
 		//m_pos of d is the docking point of conductor
+		//A terminal with an angle points that way (@see TerminalData::m_angle)
 	dock_elmt_ = d->m_pos;
-	switch(d->m_orientation) {
-		case Qet::North: dock_elmt_ += QPointF(0, Terminal::terminalSize);  break;
-		case Qet::East : dock_elmt_ += QPointF(-Terminal::terminalSize, 0); break;
-		case Qet::West : dock_elmt_ += QPointF(Terminal::terminalSize, 0);  break;
-		case Qet::South: dock_elmt_ += QPointF(0, -Terminal::terminalSize); break;
+	if (d->m_angle >= 0) {
+		dock_elmt_ -= d->outward() * Terminal::terminalSize;
+	} else {
+		switch(d->m_orientation) {
+			case Qet::North: dock_elmt_ += QPointF(0, Terminal::terminalSize);  break;
+			case Qet::East : dock_elmt_ += QPointF(-Terminal::terminalSize, 0); break;
+			case Qet::West : dock_elmt_ += QPointF(Terminal::terminalSize, 0);  break;
+			case Qet::South: dock_elmt_ += QPointF(0, -Terminal::terminalSize); break;
+		}
 	}
 
 		//Calculate the bounding rect
-	qreal dcx = d->m_pos.x();
-	qreal dcy = d->m_pos.y();
-	qreal dex = dock_elmt_.x();
-	qreal dey = dock_elmt_.y();
-	QPointF origin = (dcx <= dex && dcy <= dey ? d->m_pos : dock_elmt_);
-	origin += QPointF(-3.0, -3.0);
-	qreal w = qAbs(dcx - dex) + 7;
-	qreal h = qAbs(dcy - dey) + 7;
-	m_br = QRectF(origin, QSizeF(w, h));
+		//Around both ends: at an angle, neither of them is its top left
+	m_br = QRectF(d->m_pos, dock_elmt_).normalized().adjusted(-3, -3, 4, 4);
 
 	setAcceptHoverEvents(true);
 	setAcceptedMouseButtons(Qt::LeftButton);
@@ -802,8 +800,10 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 	{
 		Conductor *other = conductors_list.values().first();
 		new_conductor->replaceSequenceNum(other->sequenceNum());
-			//A new conductor is never born blocking
-		new_conductor->setProperties(others_properties.withoutBlock());
+			//A new conductor is never born blocking, and keeps the
+			//shape it is drawn with
+		new_conductor->setProperties(others_properties.withoutBlock()
+				.withShapeOf(new_conductor->properties()));
 	}
 	else
 	{
@@ -821,7 +821,8 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 	if (use_properties)
 	{
 		Conductor *other = conductors_list.values().first();
-		new_conductor->setProperties(other->properties().withoutBlock());
+		new_conductor->setProperties(other->properties().withoutBlock()
+				.withShapeOf(new_conductor->properties()));
 	}
 }
 

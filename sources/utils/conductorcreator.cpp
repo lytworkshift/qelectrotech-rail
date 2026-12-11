@@ -155,8 +155,14 @@ bool ConductorCreator::needsPotentialChoice(const QList<Terminal *> &terminals_l
 ConductorProperties ConductorCreator::inheritedProperties(const Conductor *conductor)
 {
 		//A new wire is never born blocking: the block marks one wire
-		//of the potential and does not travel to another one
+		//of the potential and does not travel to another one. Nor does
+		//the shape of that wire: the new one is drawn the way the folio
+		//draws a new wire (@see ConductorProperties::withShapeOf)
 	ConductorProperties properties = conductor->properties().withoutBlock();
+	if (conductor->diagram()) {
+		properties = properties.withShapeOf(
+					conductor->diagram()->defaultConductorProperties);
+	}
 	if (!properties.m_cable_uuid.isNull())
 	{
 		if (properties.text == properties.m_cable)

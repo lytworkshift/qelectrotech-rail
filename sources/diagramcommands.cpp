@@ -605,6 +605,61 @@ void ChangeConductorCommand::setConductorTextItemMove(const QPointF &pos_before,
 }
 
 /**
+	@brief ChangeTrackBendsCommand::ChangeTrackBendsCommand
+	@param conductor : the track wire
+	@param old_bends : its bends before the change
+	@param new_bends : its bends after the change, already applied
+	@param parent
+*/
+ChangeTrackBendsCommand::ChangeTrackBendsCommand(Conductor *conductor,
+												 const TrackBends &old_bends,
+												 const TrackBends &new_bends,
+												 QUndoCommand *parent) :
+	QUndoCommand(QObject::tr("modify a conductor", "undo caption"), parent),
+	m_conductor(conductor),
+	m_old_bends(old_bends),
+	m_new_bends(new_bends),
+	m_diagram(conductor->diagram())
+{
+}
+
+/**
+	@brief ChangeTrackBendsCommand::undo
+*/
+void ChangeTrackBendsCommand::undo()
+{
+	m_diagram->showMe();
+	m_conductor->setTrackBends(m_old_bends);
+	m_conductor->textItem()->setPos(m_text_pos_before);
+}
+
+/**
+	@brief ChangeTrackBendsCommand::redo
+*/
+void ChangeTrackBendsCommand::redo()
+{
+	m_diagram->showMe();
+	if (m_first_redo) {
+		m_first_redo = false;
+		return;
+	}
+	m_conductor->setTrackBends(m_new_bends);
+	m_conductor->textItem()->setPos(m_text_pos_after);
+}
+
+/**
+	@brief ChangeTrackBendsCommand::setConductorTextItemMove
+	Take into this command the move of the wire's text that the change
+	of its bends made
+*/
+void ChangeTrackBendsCommand::setConductorTextItemMove(const QPointF &pos_before,
+													   const QPointF &pos_after)
+{
+	m_text_pos_before = pos_before;
+	m_text_pos_after = pos_after;
+}
+
+/**
 	@brief ResetConductorCommand::ResetConductorCommand
 	@param cp
 	@param parent
@@ -617,6 +672,9 @@ ResetConductorCommand::ResetConductorCommand(
 	conductors_profiles(cp),
 	diagram(cp.keys().first()->diagram())
 {
+	for (Conductor *c : cp.keys())
+		if (c -> isTrack() && !c -> trackBends().isEmpty())
+			m_track_bends.insert(c, c -> trackBends());
 	setText(
 		QObject::tr(
 			"Reset %1",
@@ -641,6 +699,8 @@ void ResetConductorCommand::undo()
 	foreach(Conductor *c, conductors_profiles.keys()) {
 		c -> setProfiles(conductors_profiles[c]);
 	}
+	for (auto it = m_track_bends.constBegin() ; it != m_track_bends.constEnd() ; ++it)
+		it.key() -> setTrackBends(it.value());
 }
 
 /**
@@ -654,6 +714,9 @@ void ResetConductorCommand::redo()
 		c -> textItem() -> forceRotateByUser (false);
 		c -> setProfiles(ConductorProfilesGroup());
 	}
+		//A track goes back straight from one terminal to the other
+	for (Conductor *c : m_track_bends.keys())
+		c -> setTrackBends(TrackBends());
 }
 
 /**

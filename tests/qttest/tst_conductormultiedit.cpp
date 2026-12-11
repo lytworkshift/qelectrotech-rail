@@ -416,6 +416,40 @@ class tst_conductormultiedit : public QObject
 			QCOMPARE(b.m_properties.m_block_global_overwrite, false);
 			QVERIFY(c.m_properties.m_block_global_overwrite);
 		}
+
+			// The routing and the corner radius draw one wire: an edit of
+			// them reaches the wires the user picked, never the others of
+			// their potential, which still take the rest of the edit
+		void shapeStaysWithThePickedWires()
+		{
+			FakeWire a("1", "fn", "", {}), b("1", "fn", "", {});
+			FakeWire::join({&a, &b});
+			const Wires t = ConductorMultiEdit::targets(Wires {&a}, true);
+			QCOMPARE(t.size(), 2);
+
+			const ConductorProperties shown = a.properties();
+			ConductorProperties edit = shown;
+			edit.m_routing = ConductorProperties::Routing::Track;
+			edit.m_corner_radius = 8;
+			edit.color = Qt::red;
+			QUndoStack stack;
+			stack.push(ConductorMultiEdit::undo(t, shown, edit,
+				QSet<FakeWire *>(), nullptr, QSet<FakeWire *>(),
+				QSet<FakeWire *> {&a}));
+			QCOMPARE(stack.count(), 1);
+			QCOMPARE(a.m_properties.m_routing,
+				 ConductorProperties::Routing::Track);
+			QCOMPARE(a.m_properties.m_corner_radius, 8.0);
+			QCOMPARE(b.m_properties.m_routing,
+				 ConductorProperties::Routing::Orthogonal);
+			QCOMPARE(b.m_properties.m_corner_radius, 0.0);
+			QCOMPARE(b.m_properties.color, QColor(Qt::red));
+
+			stack.undo();
+			QCOMPARE(a.m_properties.m_routing,
+				 ConductorProperties::Routing::Orthogonal);
+			QCOMPARE(a.m_properties.m_corner_radius, 0.0);
+		}
 };
 
 QTEST_GUILESS_MAIN(tst_conductormultiedit)

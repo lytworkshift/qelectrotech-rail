@@ -64,6 +64,10 @@ class TerminalData : public PropertiesInterface
 		QDomElement toXml(QDomDocument &xml_element) const override;
 		bool fromXml(const QDomElement &xml_element) override;
 
+		QPointF outward() const;
+		static qreal normalizedAngle(qreal angle);
+		static Qet::Orientation nearestOrientation(qreal angle);
+
 		static QString typeToString(TerminalData::Type type);
 		static TerminalData::Type typeFromString(const QString &string);
 
@@ -75,6 +79,17 @@ class TerminalData : public PropertiesInterface
 			Orientation of the terminal
 		*/
 		Qet::Orientation m_orientation;
+		/**
+			@brief m_angle
+			Direction the terminal points to, in degrees clockwise
+			from north (0 to 360), for a terminal that does not
+			point straight north, east, south or west, as the
+			diverging leg of a turnout. -1 when it has none: it
+			points as m_orientation says. When set, m_orientation
+			is the nearest of the four, for whatever needs one of
+			them, such as the square wires and older versions.
+		*/
+		qreal m_angle = -1;
 		/**
 			@brief second_point
 			Position of the second point of the terminal

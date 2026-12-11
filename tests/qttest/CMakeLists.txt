@@ -956,6 +956,10 @@ qet_add_app_test(tst_elementeditorcollection tst_elementeditorcollection.cpp)
 # "Set the insertion point".
 qet_add_app_test(tst_editorlikefolio tst_editorlikefolio.cpp)
 
+# A terminal pointing at an angle in the symbol editor: turned alone it keeps
+# its angle, and its angle and orientation are undone together.
+qet_add_app_test(tst_terminalangleeditor tst_terminalangleeditor.cpp)
+
 # A folio's pictures, decoded in parallel, each come back with its own
 # pixels and position; an <image> with no picture does not stop the others.
 qet_add_app_test(tst_folioimageload tst_folioimageload.cpp)
@@ -1072,6 +1076,11 @@ qet_add_app_test(tst_potentialchoices tst_potentialchoices.cpp)
 
 # A double-click on the middle of a wire opens its properties.
 qet_add_app_test(tst_wiredoubleclick tst_wiredoubleclick.cpp)
+
+# The handles of a track wire and of curved corners, dragged with the mouse:
+# a bend made, moved and taken away, the radius of the curves, each one undo
+# step, and a track wire read back from its XML.
+qet_add_app_test(tst_trackwirehandles tst_trackwirehandles.cpp)
 
 # Blocking a global overwrite: the checkbox of the conductor properties
 # dialog marks one wire, which an edit of the whole potential leaves alone.
@@ -1692,6 +1701,7 @@ target_compile_definitions(tst_pdfreproducible PRIVATE
 add_executable(
   tst_wirehops
   tst_wirehops.cpp
+  ${QET_DIR}/sources/wirecorners.cpp
   ${QET_DIR}/sources/wirehops.cpp)
 add_test(NAME tst_wirehops COMMAND tst_wirehops)
 add_dependencies(tst_wirehops qelectrotech)
@@ -1699,6 +1709,45 @@ target_include_directories(tst_wirehops PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_wirehops PRIVATE Qt::Test Qt::Gui)
 target_compile_definitions(tst_wirehops PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+
+# Track wires and curves at the corners of a wire: the geometry in
+# wirecorners.cpp and trackbends.cpp, the properties, and through the real
+# binary, that --resave keeps a track wire and adds nothing to a project
+# without one.
+add_executable(
+  tst_trackwires
+  tst_trackwires.cpp
+  ${QET_DIR}/sources/wirecorners.cpp
+  ${QET_DIR}/sources/trackbends.cpp
+  ${QET_DIR}/sources/wirehops.cpp
+  ${QET_DIR}/sources/conductordashpattern.cpp
+  ${QET_DIR}/sources/conductorproperties.cpp
+  ${QET_DIR}/sources/qet.cpp
+  ${QET_DIR}/sources/qeticons.cpp
+  ${QET_DIR}/sources/shortcutmanager.cpp)
+add_test(NAME tst_trackwires COMMAND tst_trackwires)
+add_dependencies(tst_trackwires qelectrotech)
+target_include_directories(tst_trackwires PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_trackwires PRIVATE Qt::Test Qt::Widgets Qt::Xml pugixml::pugixml)
+target_compile_definitions(tst_trackwires PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+
+# The angle of a terminal in a symbol's definition, for a terminal
+# pointing between north, east, south and west (the leg of a turnout).
+add_executable(
+  tst_terminalangle
+  tst_terminalangle.cpp
+  ${QET_DIR}/sources/properties/terminaldata.cpp
+  ${QET_DIR}/sources/properties/propertiesinterface.cpp
+  ${QET_DIR}/sources/qet.cpp
+  ${QET_DIR}/sources/qeticons.cpp
+  ${QET_DIR}/sources/shortcutmanager.cpp
+  ${QET_DIR}/sources/utils/qetutils.cpp)
+add_test(NAME tst_terminalangle COMMAND tst_terminalangle)
+set_tests_properties(tst_terminalangle PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+target_include_directories(tst_terminalangle PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_terminalangle PRIVATE Qt::Test Qt::Widgets Qt::Xml pugixml::pugixml)
 
 # Project origin (which corner columns and rows are counted from): the
 # names and directions in projectorigin.cpp, and through the real binary,
