@@ -42,6 +42,7 @@
 #include "qetproject.h"
 #include "qetunits.h"
 #include "textlines.h"
+#include "wirecorners.h"
 
 #include <QFontMetricsF>
 #include <QGraphicsSimpleTextItem>
@@ -805,6 +806,16 @@ void DxfExport::write(Diagram *diagram, int width, int height,
 			//The wire's own colour, as on the folio (a two-colour wire gets
 			//its main one). Black comes out as BYLAYER, see Createdxf.
 		const ConductorProperties wire_properties = cond -> properties();
+			//Curved corners are written as the curve drawn on the folio,
+			//flattened into short straight parts
+		if (wire_properties.m_corner_radius > 0 && poly.size() > 2) {
+			const QList<QPolygonF> curve = WireCorners::path(
+						QVector<QPointF>(poly.begin(), poly.end()),
+						wire_properties.m_corner_radius).toSubpathPolygons();
+			if (!curve.isEmpty() && curve.first().size() > 1) {
+				poly = curve.first();
+			}
+		}
 		Createdxf::drawPolyline(file_path, poly, Createdxf::dxfColor(wire_properties.color));
 		//Draw conductor text item
 		Createdxf::layer = dxfLayerForKind(DrawingLayers::FixedKind::WireNumbers, Layer::WireNumbers);

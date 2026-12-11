@@ -61,6 +61,60 @@ class tst_trackwires : public QObject
 		return QString::fromUtf8(file.readAll());
 	}
 
+		// The fixture with its first wire made a track with one bend,
+		// curved by @p radius; written to a file, whose path is returned
+	QString withTrack(const QString &radius)
+	{
+		QFile source(QFINDTESTDATA("fixtures/wiring_list_arrows.qet"));
+		if (!source.open(QIODevice::ReadOnly | QIODevice::Text))
+			return {};
+		QString text = QString::fromUtf8(source.readAll());
+		const int conductor = text.indexOf(QLatin1String("<conductor "));
+		if (conductor < 0)
+			return {};
+		text.insert(conductor + int(qstrlen("<conductor ")),
+					QStringLiteral("routing=\"track\" corner_radius=\"%1\" ").arg(radius));
+		const int open_end = text.indexOf(QLatin1Char('>'), conductor);
+		text.insert(open_end + 1,
+					QStringLiteral("<trackbend terminal=\"1\" x=\"20\" y=\"-30\"/>"));
+		const QString path = m_dir.filePath(QStringLiteral("track_%1_%2.qet")
+											.arg(radius).arg(m_run++));
+		QFile out(path);
+		if (!out.open(QIODevice::WriteOnly | QIODevice::Text))
+			return {};
+		out.write(text.toUtf8());
+		return path;
+	}
+
+		// Runs --export-dxf on @p in, returns the number of polyline
+		// points on the wires layer of all the folios (-1 on failure)
+	int wireVertices(const QString &in)
+	{
+		const QString out = m_dir.filePath(QStringLiteral("dxf%1").arg(m_run++));
+		QDir().mkpath(out);
+		QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+		env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+		QProcess proc;
+		proc.setProcessEnvironment(env);
+		proc.start(QStringLiteral(QET_TEST_BINARY_PATH), {QStringLiteral("--export-dxf"), in, out});
+		if (!proc.waitForFinished(QetTest::timeout(120000)) || proc.exitCode() != 0)
+			return -1;
+		int vertices = 0;
+		const QStringList files = QDir(out).entryList({QStringLiteral("*.dxf")});
+		for (const QString &name : files)
+		{
+			QFile file(QDir(out).filePath(name));
+			if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+				return -1;
+			const QStringList values = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+			for (int i = 0 ; i + 3 < values.size() ; ++i)
+				if (values.at(i).trimmed() == QLatin1String("VERTEX")
+					&& values.at(i + 2).trimmed() == QLatin1String("QET_WIRES"))
+					++vertices;
+		}
+		return files.isEmpty() ? -1 : vertices;
+	}
+
 		// The <conductor> elements of @p text that are track wires
 	static QList<QDomElement> trackConductors(const QString &text, QDomDocument &document)
 	{
@@ -417,6 +471,21 @@ private slots:
 		QCOMPARE(bends.at(0).toElement().attribute(QStringLiteral("y")), QStringLiteral("-30"));
 			// A track has no square segments to write
 		QCOMPARE(wire.elementsByTagName(QStringLiteral("segment")).count(), 0);
+	}
+
+		/// DXF has the curve of a curved corner, not a square corner
+	void curvedCornerInDxf()
+	{
+		const QString square = withTrack(QStringLiteral("0"));
+		const QString curved = withTrack(QStringLiteral("8"));
+		QVERIFY(!square.isEmpty() && !curved.isEmpty());
+		const int square_vertices = wireVertices(square);
+		const int curved_vertices = wireVertices(curved);
+		QVERIFY2(square_vertices > 0, "--export-dxf failed");
+			// The bend becomes a curve made of several short parts
+		QVERIFY2(curved_vertices > square_vertices + 2,
+				 qPrintable(QStringLiteral("%1 points square, %2 curved")
+							.arg(square_vertices).arg(curved_vertices)));
 	}
 };
 
