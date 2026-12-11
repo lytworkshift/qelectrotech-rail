@@ -18,6 +18,7 @@
 #include "ElementsCollection/elementslocation.h"
 #include "ElementsCollection/xmlelementcollection.h"
 #include "conductorproperties.h"
+#include "conductorsegment.h"
 #include "diagram.h"
 #include "diagramcommands.h"
 #include "factory/elementfactory.h"
@@ -122,6 +123,18 @@ class tst_trackwirehandles : public QObject
 	}
 
 	QPointF scene(const QPointF &local) const { return m_wire->mapToScene(local); }
+
+		/// Every point of @p wire, in its own coordinates
+	static QList<QPointF> pointsOf(const Conductor *wire)
+	{
+		QList<QPointF> points;
+		const QList<ConductorSegment *> segments = wire->segmentsList();
+		for (int i = 0 ; i < segments.size() ; ++i) {
+			if (i == 0) points << segments.at(i)->firstPoint();
+			points << segments.at(i)->secondPoint();
+		}
+		return points;
+	}
 
 	void setShape(ConductorProperties::Routing routing, qreal radius)
 	{
@@ -262,6 +275,69 @@ private slots:
 		QCOMPARE(m_wire->properties().m_corner_radius, first);
 		stack.undo();
 		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
+	}
+
+		//A track leaves a terminal with an angle along that angle, then
+		//turns freely; the lead has no handle and is never a bend
+	void trackLeavesAnAngledTerminalAlongIt()
+	{
+		auto *collection = m_project->embeddedElementCollection();
+		QDomDocument definition;
+		definition.setContent(QString(R"(<definition type="element" link_type="simple" uuid="%1" width="40" height="40" hotspot_x="20" hotspot_y="20">
+<names><name lang="en">Angled</name></names>
+<description><line x1="-10" y1="0" x2="10" y2="0"/>
+<terminal x="10" y="5" orientation="e" angle="120" uuid="%2"/>
+</description></definition>)").arg(QUuid::createUuid().toString(), QUuid::createUuid().toString()));
+		QVERIFY(collection->addElementDefinition(QStringLiteral("import"),
+												 QStringLiteral("test_angled"),
+												 definition.documentElement()));
+		int state = 0;
+		Element *turnout = ElementFactory::Instance()->createElement(
+			ElementsLocation(QStringLiteral("embed://import/test_angled.elmt"), m_project),
+			nullptr, &state);
+		QVERIFY(!state && turnout);
+		m_diagram->addItem(turnout);
+		turnout->setPos(100, 100);
+		Terminal *leg = turnout->terminals().value(0);
+		QVERIFY(leg);
+			//120 degrees clockwise from north: down to the right, 30
+			//degrees below the horizontal
+		const QPointF out = leg->angleDirection();
+		QVERIFY(qAbs(out.x() - qSin(qDegreesToRadians(120.0))) < 1e-6);
+		QVERIFY(qAbs(out.y() + qCos(qDegreesToRadians(120.0))) < 1e-6);
+		QVERIFY(m_wire->terminal1->angleDirection().isNull());
+
+		auto *track = new Conductor(leg, m_wire->terminal2);
+		m_diagram->addItem(track);
+		ConductorProperties properties = track->properties();
+		properties.m_routing = ConductorProperties::Routing::Track;
+		track->setProperties(properties);
+
+		const QList<QPointF> points = pointsOf(track);
+		QCOMPARE(points.size(), 3);
+		const QPointF dock = leg->dockConductor();
+		QCOMPARE(track->mapToScene(points.at(0)), dock);
+		const QPointF lead = track->mapToScene(points.at(1)) - dock;
+		QVERIFY(qAbs(QLineF(QPointF(), lead).length() - Conductor::track_lead) < 1e-6);
+		QVERIFY(QLineF(lead, out * Conductor::track_lead).length() < 1e-6);
+		QCOMPARE(track->mapToScene(points.at(2)), m_wire->terminal2->dockConductor());
+
+			//One straight part to bend, in the middle of the free part
+		track->setSelected(true);
+		QCOMPARE(track->handlerPoints().size(), 1);
+		QVERIFY(track->trackBends().isEmpty());
+		const QPointF free_start = dock + out * Conductor::track_lead;
+		const QPointF middle = (free_start + m_wire->terminal2->dockConductor()) / 2;
+		QVERIFY(QLineF(track->mapToScene(track->handlerPoints().first()), middle).length() < 1e-6);
+
+			//Turned with the element, the lead turns too
+		turnout->setRotation(90);
+		leg->updateConductor();
+		const QPointF turned = leg->angleDirection();
+		QVERIFY(qAbs(turned.x() + out.y()) < 1e-6 && qAbs(turned.y() - out.x()) < 1e-6);
+		const QList<QPointF> after = pointsOf(track);
+		QVERIFY(QLineF(track->mapToScene(after.at(1)) - leg->dockConductor(),
+					   turned * Conductor::track_lead).length() < 1e-6);
 	}
 
 		//Reset conductors takes the bends away, one undo step

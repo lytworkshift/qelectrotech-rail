@@ -142,6 +142,10 @@ class Conductor : public QGraphicsObject
 		bool moveSegment(int index, qreal dx, qreal dy);
 		bool setPathPoints(const QList<QPointF> &scene_points);
 		bool isTrack() const;
+			/// How far a track runs out of a terminal with an angle,
+			/// along it, before its first bend: one grid step, as a
+			/// square wire runs out of its terminal
+		static constexpr qreal track_lead = 10;
 		TrackBends trackBends() const { return m_track_bends; }
 		void setTrackBends(const TrackBends &bends);
 		QVector<QPointF> cornerHandlerPoints() const;
@@ -352,6 +356,8 @@ class Conductor : public QGraphicsObject
 	private:
 		void segmentsToPath();
 		void generateTrackPath();
+		QPointF trackLead(const Terminal *terminal) const;
+		QVector<QPointF> trackPoints() const;
 		bool showsCornerHandlers() const;
 		qreal cornerHandleGap() const;
 		void saveProfile(bool = true);

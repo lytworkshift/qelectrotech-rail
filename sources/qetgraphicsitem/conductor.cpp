@@ -269,16 +269,48 @@ bool Conductor::isTrack() const
 
 /**
 	@brief Conductor::generateTrackPath
-	Build the path of a track wire: straight from the docking point of
-	terminal 1, through each bend, to the docking point of terminal 2
+	Build the path of a track wire (@see trackPoints)
 */
 void Conductor::generateTrackPath()
 {
-	const QPointF start = mapFromScene(terminal1 -> dockConductor());
-	const QPointF end = mapFromScene(terminal2 -> dockConductor());
-	const QVector<QPointF> wire = m_track_bends.wire(start, end);
+	const QVector<QPointF> wire = trackPoints();
 	pointsToSegments(QList<QPointF>(wire.begin(), wire.end()));
 	segmentsToPath();
+}
+
+/**
+	@brief Conductor::trackLead
+	@return where a track leaving @p terminal is free to turn, in the
+	coordinates of this wire: track_lead along the angle of a terminal
+	with one, so the leg of a turnout runs on in its own direction; the
+	docking point of any other terminal
+*/
+QPointF Conductor::trackLead(const Terminal *terminal) const
+{
+	const QPointF dock = terminal -> dockConductor();
+	return mapFromScene(dock + terminal -> angleDirection() * track_lead);
+}
+
+/**
+	@brief Conductor::trackPoints
+	@return every point of this track wire, in its own coordinates: the
+	docking point of terminal 1, then along its angle if it has one
+	(@see trackLead), each bend, and the same at terminal 2
+*/
+QVector<QPointF> Conductor::trackPoints() const
+{
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	const QPointF first = trackLead(terminal1);
+	const QPointF last = trackLead(terminal2);
+	QVector<QPointF> wire{start};
+	if (first != start)
+		wire << first;
+	wire << m_track_bends.points(start, end);
+	if (last != end)
+		wire << last;
+	wire << end;
+	return wire;
 }
 
 /**
@@ -1347,7 +1379,8 @@ void Conductor::trackHandlerReleaseEvent()
 
 	const QPointF start = mapFromScene(terminal1 -> dockConductor());
 	const QPointF end = mapFromScene(terminal2 -> dockConductor());
-	m_track_bends = m_track_bends.withoutStraightBends(start, end);
+	m_track_bends = m_track_bends.withoutStraightBends(
+				start, end, trackLead(terminal1), trackLead(terminal2));
 	generateTrackPath();
 	calculateTextItemPosition();
 
@@ -1817,12 +1850,16 @@ bool Conductor::pathFromXml(const QDomElement &e) {
 QVector<QPointF> Conductor::handlerPoints() const
 {
 		//A track wire: each bend, then the middle of each straight part
+		//between them, the leads out of terminals with an angle left out
+		//(@see trackLead)
 	if (isTrack())
 	{
-		const QList<QPointF> wire = segmentsToPoints();
-		QVector<QPointF> points;
-		for (int i = 1 ; i < wire.size() - 1 ; ++i)
-			points.append(wire.at(i));
+		const QPointF start = mapFromScene(terminal1 -> dockConductor());
+		const QPointF end = mapFromScene(terminal2 -> dockConductor());
+		QVector<QPointF> points = m_track_bends.points(start, end);
+		QVector<QPointF> wire = points;
+		wire.prepend(trackLead(terminal1));
+		wire.append(trackLead(terminal2));
 		for (int i = 0 ; i < wire.size() - 1 ; ++i)
 			points.append((wire.at(i) + wire.at(i + 1)) / 2);
 		return points;

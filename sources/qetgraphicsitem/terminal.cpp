@@ -25,6 +25,8 @@
 #include <diagramview.h>
 #include <undocommand/addgraphicsobjectcommand.h>
 #include <properties/terminaldata.h>
+
+#include <cmath>
 #include <qetgraphicsitem/conductor.h>
 #include <qetgraphicsitem/element.h>
 #include "conductortextitem.h"
@@ -1006,6 +1008,21 @@ bool Terminal::fromXml(QDomElement &terminal)
 QPointF Terminal::dockConductor() const
 {
 	return(mapToScene(d->m_pos));
+}
+
+/**
+	@brief Terminal::angleDirection
+	@return for a terminal with an angle (@see TerminalData::m_angle), the
+	unit vector it points along in the scene, once the element is turned
+	and mirrored; a null point for a terminal without one
+*/
+QPointF Terminal::angleDirection() const
+{
+	if (d->m_angle < 0)
+		return QPointF();
+	const QPointF out = mapToScene(d->m_pos) - mapToScene(dock_elmt_);
+	const qreal length = std::hypot(out.x(), out.y());
+	return length > 0 ? out / length : QPointF();
 }
 
 /**

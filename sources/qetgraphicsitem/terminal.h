@@ -108,6 +108,7 @@ class Terminal : public QGraphicsObject
 			/// the element's rotation and mirror are applied
 		Qet::Orientation definitionOrientation() const { return d->m_orientation; }
 		QPointF dockConductor() const;
+		QPointF angleDirection() const;
 		void updateConductor();
 		void shiftInSymbol(const QPointF &offset);
 		bool isLinkedTo(Terminal *);
