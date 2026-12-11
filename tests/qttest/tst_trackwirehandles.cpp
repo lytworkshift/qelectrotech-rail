@@ -19,6 +19,7 @@
 #include "ElementsCollection/xmlelementcollection.h"
 #include "conductorproperties.h"
 #include "diagram.h"
+#include "diagramcommands.h"
 #include "factory/elementfactory.h"
 #include "qetapptest.h"
 #include "qetgraphicsitem/conductor.h"
@@ -258,6 +259,30 @@ private slots:
 		QCOMPARE(m_wire->properties().m_corner_radius, first);
 		stack.undo();
 		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
+	}
+
+		//Reset conductors takes the bends away, one undo step
+	void resetTakesTheBendsAway()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(400, 300)));
+		const TrackBends bent = m_wire->trackBends();
+		QCOMPARE(bent.count(), 1);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+		QHash<Conductor *, ConductorProfilesGroup> reset;
+		reset.insert(m_wire, m_wire->profiles());
+		stack.push(new ResetConductorCommand(reset));
+		QVERIFY(m_wire->trackBends().isEmpty());
+		QVERIFY(m_wire->isTrack());
+		QCOMPARE(stack.count(), steps + 1);
+
+		stack.undo();
+		QCOMPARE(m_wire->trackBends(), bent);
+		stack.redo();
+		QVERIFY(m_wire->trackBends().isEmpty());
 	}
 
 		//Saved and read back, a track keeps its bends and draws the same

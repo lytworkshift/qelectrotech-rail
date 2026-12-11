@@ -235,6 +235,8 @@ class ResetConductorCommand : public QUndoCommand {
 	private:
 	/// impacted conductors along with their former profiles
 	QHash<Conductor *, ConductorProfilesGroup> conductors_profiles;
+	/// the bends the track wires among them had
+	QHash<Conductor *, TrackBends> m_track_bends;
 	Diagram *diagram;
 };
 

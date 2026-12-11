@@ -2451,6 +2451,8 @@ void DiagramView::resetConductors()
 			!profile[Qt::TopRightCorner].isNull() ||\
 			!profile[Qt::BottomLeftCorner].isNull() ||\
 			!profile[Qt::BottomRightCorner].isNull()
+				//A track bent by the user
+			|| (conductor -> isTrack() && !conductor -> trackBends().isEmpty())
 		) {
 			conductors_and_profiles.insert(conductor, profile);
 		}

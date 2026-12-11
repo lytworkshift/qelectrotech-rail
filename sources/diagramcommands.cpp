@@ -672,6 +672,9 @@ ResetConductorCommand::ResetConductorCommand(
 	conductors_profiles(cp),
 	diagram(cp.keys().first()->diagram())
 {
+	for (Conductor *c : cp.keys())
+		if (c -> isTrack() && !c -> trackBends().isEmpty())
+			m_track_bends.insert(c, c -> trackBends());
 	setText(
 		QObject::tr(
 			"Reset %1",
@@ -696,6 +699,8 @@ void ResetConductorCommand::undo()
 	foreach(Conductor *c, conductors_profiles.keys()) {
 		c -> setProfiles(conductors_profiles[c]);
 	}
+	for (auto it = m_track_bends.constBegin() ; it != m_track_bends.constEnd() ; ++it)
+		it.key() -> setTrackBends(it.value());
 }
 
 /**
@@ -709,6 +714,9 @@ void ResetConductorCommand::redo()
 		c -> textItem() -> forceRotateByUser (false);
 		c -> setProfiles(ConductorProfilesGroup());
 	}
+		//A track goes back straight from one terminal to the other
+	for (Conductor *c : m_track_bends.keys())
+		c -> setTrackBends(TrackBends());
 }
 
 /**
