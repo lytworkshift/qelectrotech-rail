@@ -23,6 +23,7 @@
 #include <QHash>
 #include <QtMath>
 #include <algorithm>
+#include <cmath>
 
 namespace {
 		//Coordinates closer than this are the same; points are on a grid
@@ -70,6 +71,17 @@ namespace {
 		}
 		const QLineF me(a, b), them(c, d);
 		return me.dx() * me.dy() < 0 && them.dx() * them.dy() > 0;
+	}
+
+		//True if the segments @a a - @a b and @a c - @a d cross at less
+		//than WireHops::min_angle
+	bool shallow(const QPointF &a, const QPointF &b,
+				 const QPointF &c, const QPointF &d)
+	{
+		const qreal angle = QLineF(a, b).angleTo(QLineF(c, d));
+		const qreal acute = qMin(std::fmod(angle, 180.0),
+								 180.0 - std::fmod(angle, 180.0));
+		return acute < WireHops::min_angle;
 	}
 
 		//True if @a point lies on the segment @a a - @a b, farther than
@@ -151,8 +163,9 @@ WireHops::Mode WireHops::fromString(const QString &string)
 	A crossing is kept only if it lies strictly inside the segment of the
 	other wire (a wire ending or bending on this one is a junction, not a
 	crossing) and at least one hop radius from the ends of this wire's
-	segment, so the arc fits. Of two crossings closer than one arc
-	width, only the first hops.
+	segment, so the arc fits. A slanted crossing at less than min_angle
+	does not hop. Of two crossings closer than one arc width, only the
+	first hops.
 */
 QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 								   const QList<QVector<QPointF>> &others,
@@ -187,6 +200,7 @@ QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 				{
 						//A slanted segment on either side (track wires)
 					if (!(slanted || isSlanted(c, d))
+						|| shallow(a, b, c, d)
 						|| !hopsOver(a, b, c, d, horizontal)) {
 						continue;
 					}

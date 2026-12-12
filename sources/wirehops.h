@@ -50,6 +50,11 @@ namespace WireHops
 
 		///Radius of a hop, in scene units (a grid step is 10)
 	constexpr qreal radius = 4.0;
+		///Smallest angle, in degrees, at which a slanted wire crosses
+		///another and hops: at a smaller one the arc would run along the
+		///other wire and draw a loop on it, as where tracks of a turnout
+		///meet
+	constexpr qreal min_angle = 15.0;
 
 	QString toString(Mode mode);
 	Mode fromString(const QString &string);

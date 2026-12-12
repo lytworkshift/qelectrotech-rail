@@ -133,6 +133,10 @@ private slots:
 		QTest::newRow("slanted, other ends on it") << leg << line({50, 0}, {50, 40}) << h << QList<QPointF>();
 		QTest::newRow("slanted, misses") << leg << line({150, -40}, {150, 40}) << h << QList<QPointF>();
 		QTest::newRow("slanted, too near its end") << leg << line({2, -40}, {2, 40}) << h << QList<QPointF>();
+			// Legs of a turnout meeting at about 6 and 20 degrees
+		QTest::newRow("horizontal over a shallow slant") << horizontal << line({0, 5}, {100, -5}) << h << QList<QPointF>();
+		QTest::newRow("shallow slant over a slant") << line({0, 5}, {100, -5}) << line({0, -5}, {100, 5}) << h << QList<QPointF>();
+		QTest::newRow("horizontal over a 20 degree slant") << horizontal << line({0, 18}, {100, -18}) << h << QList<QPointF>{{50, 0}};
 	}
 
 	void slantedCrossing()
