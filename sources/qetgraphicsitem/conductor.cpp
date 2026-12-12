@@ -284,12 +284,29 @@ void Conductor::generateTrackPath()
 	@return where a track leaving @p terminal is free to turn, in the
 	coordinates of this wire: track_lead along the angle of a terminal
 	with one, so the leg of a turnout runs on in its own direction; the
-	docking point of any other terminal
+	docking point of any other terminal. A lead would turn back on
+	itself when the next point of the wire, its nearest bend or the
+	other terminal, is less than two leads away: the wire then runs
+	straight from the terminal.
 */
 QPointF Conductor::trackLead(const Terminal *terminal) const
 {
-	const QPointF dock = terminal -> dockConductor();
-	return mapFromScene(dock + terminal -> angleDirection() * track_lead);
+	const QPointF scene_dock = terminal -> dockConductor();
+	const QPointF dock = mapFromScene(scene_dock);
+	const QPointF direction = terminal -> angleDirection();
+	if (direction.isNull())
+		return dock;
+
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	const QVector<QPointF> bends = m_track_bends.points(start, end);
+	const bool first = terminal == terminal1;
+	QPointF next = first ? end : start;
+	if (!bends.isEmpty())
+		next = first ? bends.first() : bends.last();
+	if (QLineF(dock, next).length() < 2 * track_lead)
+		return dock;
+	return mapFromScene(scene_dock + direction * track_lead);
 }
 
 /**

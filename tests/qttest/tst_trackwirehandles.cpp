@@ -96,6 +96,34 @@ class tst_trackwirehandles : public QObject
 		return found;
 	}
 
+		/// The terminal of a symbol placed at @p pos, pointing at 120
+		/// degrees: down to the right, 30 degrees below the horizontal
+	static Terminal *angledLeg(Diagram *diagram, const QPointF &pos)
+	{
+		auto *collection = diagram->project()->embeddedElementCollection();
+		const QString name = QStringLiteral("test_angled");
+		if (!collection->exist(QStringLiteral("import/%1.elmt").arg(name))) {
+			QDomDocument definition;
+			definition.setContent(QString(R"(<definition type="element" link_type="simple" uuid="%1" width="40" height="40" hotspot_x="20" hotspot_y="20">
+<names><name lang="en">Angled</name></names>
+<description><line x1="-10" y1="0" x2="10" y2="0"/>
+<terminal x="10" y="5" orientation="e" angle="120" uuid="%2"/>
+</description></definition>)").arg(QUuid::createUuid().toString(), QUuid::createUuid().toString()));
+			if (!collection->addElementDefinition(QStringLiteral("import"), name,
+												  definition.documentElement()))
+				return nullptr;
+		}
+		int state = 0;
+		Element *element = ElementFactory::Instance()->createElement(
+			ElementsLocation(QStringLiteral("embed://import/%1.elmt").arg(name),
+							 diagram->project()),
+			nullptr, &state);
+		if (state || !element) return nullptr;
+		diagram->addItem(element);
+		element->setPos(pos);
+		return element->terminals().value(0);
+	}
+
 		/// Make @p wire a track
 	static void makeTrack(Conductor *wire)
 	{
@@ -298,25 +326,9 @@ private slots:
 		//turns freely; the lead has no handle and is never a bend
 	void trackLeavesAnAngledTerminalAlongIt()
 	{
-		auto *collection = m_project->embeddedElementCollection();
-		QDomDocument definition;
-		definition.setContent(QString(R"(<definition type="element" link_type="simple" uuid="%1" width="40" height="40" hotspot_x="20" hotspot_y="20">
-<names><name lang="en">Angled</name></names>
-<description><line x1="-10" y1="0" x2="10" y2="0"/>
-<terminal x="10" y="5" orientation="e" angle="120" uuid="%2"/>
-</description></definition>)").arg(QUuid::createUuid().toString(), QUuid::createUuid().toString()));
-		QVERIFY(collection->addElementDefinition(QStringLiteral("import"),
-												 QStringLiteral("test_angled"),
-												 definition.documentElement()));
-		int state = 0;
-		Element *turnout = ElementFactory::Instance()->createElement(
-			ElementsLocation(QStringLiteral("embed://import/test_angled.elmt"), m_project),
-			nullptr, &state);
-		QVERIFY(!state && turnout);
-		m_diagram->addItem(turnout);
-		turnout->setPos(100, 100);
-		Terminal *leg = turnout->terminals().value(0);
+		Terminal *leg = angledLeg(m_diagram, {100, 100});
 		QVERIFY(leg);
+		Element *turnout = leg->parentElement();
 			//120 degrees clockwise from north: down to the right, 30
 			//degrees below the horizontal
 		const QPointF out = leg->angleDirection();
@@ -353,6 +365,40 @@ private slots:
 		const QList<QPointF> after = pointsOf(track);
 		QVERIFY(QLineF(track->mapToScene(after.at(1)) - leg->dockConductor(),
 					   turned * Conductor::track_lead).length() < 1e-6);
+	}
+
+		//A lead is left out where the wire would turn back on it: next
+		//to a close terminal, or to a bend near the terminal
+	void leadLeftOutNearTheNextPoint()
+	{
+		Terminal *leg = angledLeg(m_diagram, {100, 100});
+		QVERIFY(leg);
+		const QPointF dock = leg->dockConductor();
+		Element *other = symbol(m_diagram, {0, 0});
+		QVERIFY(other);
+		Terminal *end = top(other);
+		const auto putEndAt = [&](const QPointF &target) {
+			other->setPos(other->pos() + target - end->dockConductor());
+			end->updateConductor();
+		};
+		putEndAt(dock + QPointF(12, 5));
+		auto *track = new Conductor(leg, end);
+		m_diagram->addItem(track);
+		makeTrack(track);
+		QCOMPARE(pointsOf(track).size(), 2);
+
+			//Far enough, the lead is back
+		putEndAt(dock + QPointF(100, 60));
+		QCOMPARE(pointsOf(track).size(), 3);
+
+			//A bend one lead from the terminal: no lead before it
+		const QPointF start = track->mapFromScene(dock);
+		track->setTrackBends(TrackBends({{1, QPointF(8, 8)}}));
+		QList<QPointF> points = pointsOf(track);
+		QCOMPARE(points.size(), 3);
+		QCOMPARE(points.at(1), start + QPointF(8, 8));
+		track->setTrackBends(TrackBends({{1, QPointF(40, 40)}}));
+		QCOMPARE(pointsOf(track).size(), 4);
 	}
 
 		//Tracks cross without a hop; a track still hops over a square wire
