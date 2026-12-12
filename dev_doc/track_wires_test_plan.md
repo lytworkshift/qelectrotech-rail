@@ -23,7 +23,8 @@ You are testing a QElectroTech branch that adds:
 3. **A "Track style" button** in the wire properties: it sets track
    routing, a 40 px curve and a 2 px line in one go.
 4. **Terminal angles.** In the symbol editor, a terminal can point at any
-   angle in degrees, for example 30 for the leg of a turnout.
+   angle in degrees, for example 30 for the leg of a turnout. A track
+   leaves such a terminal along its angle.
 5. **Hops on slanted parts.** With *Conductor crossings* set to a hop
    (project properties), a slanted part of a track hops where it crosses another
    wire. The part nearer the hop direction hops.
@@ -33,6 +34,24 @@ You are testing a QElectroTech branch that adds:
 8. **Scripting:** `qet.conductorTrackBends(folio, uuid)` lists the bends,
    and `qet.conductorPropertyByUuid(folio, uuid, 'routing')` and
    `'corner_radius'` read the shape.
+
+### Second round
+
+The first report found three failures; they are fixed or explained:
+
+- Step 8: the view stops zooming out at the whole folio unless a setting
+  allows more. The step now says how.
+- Step 13: a track now leaves a terminal with an angle along it. Square
+  wires keep leaving in the nearest of the four directions.
+- Step 14: an angle being typed is undone in one step, even before the
+  box loses focus.
+- Step 10: the curve handle now keeps a handle's width of space from the
+  bend handle.
+
+Run every step again, but steps 8, 10, 13 and 14 first. Also try to
+repeat note 5 of the first report: the first *Reset conductors* once left
+a curved L-shaped wire. Write down every step before it, from opening the
+project, so it can be reproduced.
 
 ### Build
 
@@ -85,14 +104,18 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
    choose *Track (free angle)*. The wire must become one straight slanted
    line.
 4. Select it. Drag the middle handle to make a bend. Press Ctrl+Z: the
-   bend goes. Press Ctrl+Y: it comes back.
+   bend goes. Redo (the Redo button, or Ctrl+Shift+Z on Linux and macOS,
+   Ctrl+Y on Windows): it comes back.
 5. Make two bends. Move each symbol: each bend follows the nearer symbol.
 6. Drag a bend onto the straight line between its neighbours. The bend
    must go.
 7. Right-click the wire and choose *Reset conductors*: the bends go.
    Ctrl+Z brings them back.
-8. Repeat steps 4 to 6 at zoom 25 %, 100 % and 400 %. The handles must be
-   easy to grab at each zoom, and must not sit on top of each other.
+8. Repeat steps 4 to 6 at the smallest zoom, 100 % and 400 %. The handles
+   must be easy to grab at each zoom, and must not sit on top of each
+   other. By default the view does not zoom out past the whole folio:
+   for a smaller zoom, first tick *Settings > Configure QElectroTech >
+   General > Allow unzoom beyond the sheet*.
 
 **Curved corners**
 
@@ -100,7 +123,8 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
    it and drag a pink handle. The curve must grow when dragged into the
    corner and shrink when dragged out. One Ctrl+Z undoes one drag.
 10. Try a sharp bend on a track (less than 30 degrees). The pink handle
-    must stay clear of the bend handle and the curve must not jump.
+    must stay clear of the blue bend handle, with at least a handle's
+    width of space between them, and the curve must not jump.
 11. Click *Track style* in the properties of a square wire. All three
     fields change together; one Ctrl+Z undoes all three.
 12. In *Settings > Configure QElectroTech > New project*, set the default
@@ -109,11 +133,16 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
 **Terminal angles**
 
 13. In the symbol editor, select a terminal and set its angle to 30.
-    Save the symbol and place it. A wire on that terminal leaves at 30
-    degrees.
+    Save the symbol and place it. A **track** wire on that terminal
+    leaves it at 30 degrees for one grid step, then runs straight to its
+    next bend or terminal. A square wire leaves in the terminal's nearest
+    orientation (north, east, south or west), as square wires always do.
 14. Rotate the placed symbol with Space. The terminal keeps its angle
-    relative to the symbol. Ctrl+Z in the symbol editor undoes the angle
-    change in one step.
+    relative to the symbol, and so does the start of the track. In the
+    symbol editor, type a new angle and, without leaving the box, press
+    the Undo button: the whole angle change is undone in one step. (In
+    a box being typed in, Ctrl+Z undoes the typing first, as in every
+    other box of the editor.)
 
 **Hops**
 
@@ -125,8 +154,9 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
 
 **Export and print**
 
-17. Export a folio with tracks and curves to PDF, SVG and PNG. Each looks
-    like the folio on screen.
+17. Export a folio with tracks and curves to SVG and PNG (*File >
+    Export*), and to PDF (*File > Print*, *Print to File (PDF)*, *Export
+    in pdf*). Each looks like the folio on screen.
 18. Export the same folio to DXF and open it in a CAD program (LibreCAD,
     QCAD, AutoCAD or DraftSight). The curves must be smooth, the wires on
     layer `QET_WIRES`, and nothing may be missing.
@@ -137,9 +167,11 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
 
 20. Save a project with tracks, bends and curves as `.qet`, close it and
     open it again. Everything must be where it was.
-21. Save the same project as `.qetdb` (*File > Save as*, file type
-    *QElectroTech project (\*.qetdb)*), close it and open it. Everything
-    must be where it was.
+21. Tick *Settings > Configure QElectroTech > General > Offer saving a
+    project as one database file, .qetdb (experimental)*. Then save the
+    same project as `.qetdb` (*File > Save as*, file type *QElectroTech
+    project (\*.qetdb)*), close it and open it. Everything must be where
+    it was.
 
 **Other systems**
 

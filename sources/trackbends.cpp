@@ -86,10 +86,26 @@ QVector<QPointF> TrackBends::wire(const QPointF &start,
 TrackBends TrackBends::withoutStraightBends(const QPointF &start,
 											const QPointF &end) const
 {
+	return withoutStraightBends(start, end, start, end);
+}
+
+/**
+	@brief TrackBends::withoutStraightBends
+	@return as withoutStraightBends(start, end), for a wire that runs from
+	@p start to @p first, where it is free to turn, and from @p last to
+	@p end: the line a bend is in line with ends at @p first and @p last
+*/
+TrackBends TrackBends::withoutStraightBends(const QPointF &start,
+											const QPointF &end,
+											const QPointF &first,
+											const QPointF &last) const
+{
 	TrackBends track = *this;
 	for (int i = 0 ; i < track.m_bends.size() ; )
 	{
-		const QVector<QPointF> wire = track.wire(start, end);
+		QVector<QPointF> wire = track.points(start, end);
+		wire.prepend(first);
+		wire.append(last);
 		const QPointF before = wire.at(i);
 		const QPointF bend = wire.at(i + 1);
 		const QPointF after = wire.at(i + 2);
