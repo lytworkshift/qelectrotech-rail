@@ -3423,11 +3423,15 @@ bool Conductor::bendMakesJunction(const Conductor *c, const QPointF &scene_point
 	@return the positions, in this conductor's coordinates, of the junction
 	dots this conductor draws: each of its bends that lies on another
 	conductor of the same potential, unless that conductor bends the same
-	way at the same point.
+	way at the same point. A track wire is a rail, not a connection: it
+	draws no junction dot and makes none on another wire.
 */
 QList<QPointF> Conductor::junctions() const
 {
 	QList<QPointF> junctions_list;
+	if (isTrack()) {
+		return(junctions_list);
+	}
 
 	QList<ConductorBend> bends_list = bends();
 	if (bends_list.isEmpty()) {
@@ -3468,7 +3472,8 @@ QList<QPointF> Conductor::junctions() const
 		bool is_junction = false;
 		for (Conductor *c : other_conductors)
 		{
-			if (bendMakesJunction(c, scene_point, current_bend_type))
+			if (!c -> isTrack()
+				&& bendMakesJunction(c, scene_point, current_bend_type))
 			{
 				is_junction = true;
 				break;

@@ -376,6 +376,23 @@ private slots:
 		QCOMPARE(cable->paintedPath(), cable->path());
 	}
 
+		//A track draws no junction dot and makes none on another wire
+		//of the same potential
+	void trackMakesNoJunctionDot()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		Element *k3 = symbol(m_diagram, {300, 300});
+		QVERIFY(k3);
+		auto *branch = new Conductor(m_wire->terminal1, top(k3));
+		m_diagram->addItem(branch);
+		QVERIFY(branch->junctions().isEmpty());
+
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(200, 270)));
+		QVERIFY(m_wire->junctions().isEmpty());
+		QVERIFY(branch->junctions().isEmpty());
+	}
+
 		//On a sharp bend, a handle's width of space stays between the
 		//handle of the bend and the handle of its curve
 	void curveHandleClearOfASharpBend()
