@@ -412,7 +412,10 @@ private slots:
 		QVERIFY(above && below);
 		auto *cable = new Conductor(bottom(above), top(below));
 		m_diagram->addItem(cable);
-		QCOMPARE(pointsOf(cable).size(), 2);
+		for (const QPointF &point : pointsOf(cable))
+			QVERIFY2(qAbs(cable->mapToScene(point).x() - 250) < 1e-6,
+					 qPrintable(QStringLiteral("%1, %2").arg(cable->mapToScene(point).x())
+								.arg(cable->mapToScene(point).y())));
 
 		QVERIFY(m_wire->paintedPath() != m_wire->path());
 		QCOMPARE(cable->paintedPath(), cable->path());
