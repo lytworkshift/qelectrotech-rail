@@ -61,6 +61,7 @@ namespace {
 		//conductors that made every repaint 0.6 s slower.
 	struct HopCandidate {
 		const Conductor *conductor;
+		bool track;
 		QRectF rect;
 		QVector<QPointF> points;
 	};
@@ -3309,7 +3310,7 @@ bool Conductor::potentialTypeFormat(PotentialType *type) const
 	shape, moves, or enters or leaves a folio, so a repaint costs nothing.
 	A moved conductor still repaints the hops of the others: a crossing
 	lies inside the bounding rect of both conductors, which Qt repaints
-	when either moves.
+	when either moves. A track never hops over another track.
 */
 QPainterPath Conductor::paintedPath() const
 {
@@ -3335,6 +3336,7 @@ QPainterPath Conductor::paintedPath() const
 		{
 			HopCandidate candidate;
 			candidate.conductor = conductor;
+			candidate.track = conductor->isTrack();
 			candidate.rect = conductor->mapRectToScene(conductor->path().boundingRect());
 			for (const QPointF &point : conductor->segmentsToPoints()) {
 				candidate.points.append(conductor->mapToScene(point));
@@ -3359,12 +3361,15 @@ QPainterPath Conductor::paintedPath() const
 	}
 
 		//A conductor crossing this one has path bounds overlapping its own;
-		//adjusted by 1 because a straight conductor's bounds have no width
+		//adjusted by 1 because a straight conductor's bounds have no width.
+		//Tracks cross at diamonds and meet at turnouts without a hop.
 	const QRectF rect = mapRectToScene(path().boundingRect()).adjusted(-1, -1, 1, 1);
+	const bool track = isTrack();
 	QList<QVector<QPointF>> others;
 	for (const HopCandidate &candidate : std::as_const(s_hop_candidates))
 	{
 		if (candidate.conductor != this
+			&& !(track && candidate.track)
 			&& rect.intersects(candidate.rect.adjusted(-1, -1, 1, 1))) {
 			others.append(candidate.points);
 		}

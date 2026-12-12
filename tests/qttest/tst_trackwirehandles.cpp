@@ -29,6 +29,7 @@
 #include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
 #include "qetproject.h"
 #include "ui/conductorpropertieswidget.h"
+#include "wirehops.h"
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
 #include <QPushButton>
@@ -85,6 +86,22 @@ class tst_trackwirehandles : public QObject
 		for (Terminal *t : element->terminals())
 			if (t->scenePos().y() < found->scenePos().y()) found = t;
 		return found;
+	}
+
+	static Terminal *bottom(Element *element)
+	{
+		Terminal *found = element->terminals().value(0);
+		for (Terminal *t : element->terminals())
+			if (t->scenePos().y() > found->scenePos().y()) found = t;
+		return found;
+	}
+
+		/// Make @p wire a track
+	static void makeTrack(Conductor *wire)
+	{
+		ConductorProperties properties = wire->properties();
+		properties.m_routing = ConductorProperties::Routing::Track;
+		wire->setProperties(properties);
 	}
 
 	static void mouse(QGraphicsScene *scene, QGraphicsItem *item, QEvent::Type type,
@@ -309,9 +326,7 @@ private slots:
 
 		auto *track = new Conductor(leg, m_wire->terminal2);
 		m_diagram->addItem(track);
-		ConductorProperties properties = track->properties();
-		properties.m_routing = ConductorProperties::Routing::Track;
-		track->setProperties(properties);
+		makeTrack(track);
 
 		const QList<QPointF> points = pointsOf(track);
 		QCOMPARE(points.size(), 3);
@@ -338,6 +353,27 @@ private slots:
 		const QList<QPointF> after = pointsOf(track);
 		QVERIFY(QLineF(track->mapToScene(after.at(1)) - leg->dockConductor(),
 					   turned * Conductor::track_lead).length() < 1e-6);
+	}
+
+		//Tracks cross without a hop; a track still hops over a square wire
+	void tracksCrossWithoutAHop()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_project->setWireHops(WireHops::Mode::Horizontal);
+			//A straight wire down x = 250, crossing the track
+		Element *above = symbol(m_diagram, {250, 0});
+		Element *below = symbol(m_diagram, {250, 400});
+		QVERIFY(above && below);
+		auto *cable = new Conductor(bottom(above), top(below));
+		m_diagram->addItem(cable);
+		QCOMPARE(pointsOf(cable).size(), 2);
+
+		QVERIFY(m_wire->paintedPath() != m_wire->path());
+		QCOMPARE(cable->paintedPath(), cable->path());
+
+		makeTrack(cable);
+		QCOMPARE(m_wire->paintedPath(), m_wire->path());
+		QCOMPARE(cable->paintedPath(), cable->path());
 	}
 
 		//On a sharp bend, a handle's width of space stays between the
