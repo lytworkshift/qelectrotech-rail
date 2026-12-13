@@ -3327,7 +3327,8 @@ bool Conductor::potentialTypeFormat(PotentialType *type) const
 	shape, moves, or enters or leaves a folio, so a repaint costs nothing.
 	A moved conductor still repaints the hops of the others: a crossing
 	lies inside the bounding rect of both conductors, which Qt repaints
-	when either moves. A track never hops over another track.
+	when either moves. A track never hops: a conductor crossing a track
+	hops over it, whatever the mode.
 */
 QPainterPath Conductor::paintedPath() const
 {
@@ -3337,6 +3338,10 @@ QPainterPath Conductor::paintedPath() const
 	}
 	const WireHops::Mode mode = parent_diagram->project()->wireHops();
 	if (mode == WireHops::Mode::None) {
+		return path();
+	}
+		//A track never hops: the wires crossing it do
+	if (isTrack()) {
 		return path();
 	}
 	if (m_hops_generation == s_conductor_geometry_generation
@@ -3379,20 +3384,20 @@ QPainterPath Conductor::paintedPath() const
 
 		//A conductor crossing this one has path bounds overlapping its own;
 		//adjusted by 1 because a straight conductor's bounds have no width.
-		//Tracks cross at diamonds and meet at turnouts without a hop.
+		//This conductor hops over every track it crosses, whatever the mode.
 	const QRectF rect = mapRectToScene(path().boundingRect()).adjusted(-1, -1, 1, 1);
-	const bool track = isTrack();
 	QList<QVector<QPointF>> others;
+	QList<QVector<QPointF>> tracks;
 	for (const HopCandidate &candidate : std::as_const(s_hop_candidates))
 	{
 		if (candidate.conductor != this
-			&& !(track && candidate.track)
 			&& rect.intersects(candidate.rect.adjusted(-1, -1, 1, 1))) {
-			others.append(candidate.points);
+			(candidate.track ? tracks : others).append(candidate.points);
 		}
 	}
 
-	const QList<QPointF> scene_hops = WireHops::crossings(wire, others, mode);
+	const QList<QPointF> scene_hops = WireHops::crossings(wire, others, mode,
+														  tracks);
 	if (!scene_hops.isEmpty())
 	{
 		QList<QPointF> hops;

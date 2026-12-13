@@ -401,11 +401,11 @@ private slots:
 		QCOMPARE(pointsOf(track).size(), 4);
 	}
 
-		//Tracks cross without a hop; a track still hops over a square wire
-	void tracksCrossWithoutAHop()
+		//A track never hops: two tracks cross plainly, and a square wire
+		//crossing a track hops over it in either mode
+	void tracksNeverHop()
 	{
 		setShape(ConductorProperties::Routing::Track, 0);
-		m_project->setWireHops(WireHops::Mode::Horizontal);
 			//A straight wire down x = 250, crossing the track
 		Element *above = symbol(m_diagram, {250, 0});
 		Element *below = symbol(m_diagram, {250, 400});
@@ -417,12 +417,24 @@ private slots:
 					 qPrintable(QStringLiteral("%1, %2").arg(cable->mapToScene(point).x())
 								.arg(cable->mapToScene(point).y())));
 
-		QVERIFY(m_wire->paintedPath() != m_wire->path());
-		QCOMPARE(cable->paintedPath(), cable->path());
+		for (WireHops::Mode mode : {WireHops::Mode::Horizontal,
+									WireHops::Mode::Vertical}) {
+			m_project->setWireHops(mode);
+			QCOMPARE(m_wire->paintedPath(), m_wire->path());
+			QVERIFY(cable->paintedPath() != cable->path());
+		}
 
+			//The vertical wire a track, crossed by the top of a square wire
 		makeTrack(cable);
 		QCOMPARE(m_wire->paintedPath(), m_wire->path());
 		QCOMPARE(cable->paintedPath(), cable->path());
+		setShape(ConductorProperties::Routing::Orthogonal, 0);
+		for (WireHops::Mode mode : {WireHops::Mode::Horizontal,
+									WireHops::Mode::Vertical}) {
+			m_project->setWireHops(mode);
+			QCOMPARE(cable->paintedPath(), cable->path());
+			QVERIFY(m_wire->paintedPath() != m_wire->path());
+		}
 	}
 
 		//A track draws no junction dot and makes none on another wire

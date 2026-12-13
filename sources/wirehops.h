@@ -37,7 +37,8 @@
 	the other, away from the ends of both. Track wires also have slanted
 	segments: where one crosses another segment, the segment nearer the
 	direction of the mode hops. A wire that ends or bends on another one
-	is a junction, not a crossing, and never hops.
+	is a junction, not a crossing, and never hops. A wire always hops over
+	the wires passed as @c under (tracks), on any of its segments.
 */
 namespace WireHops
 {
@@ -61,7 +62,8 @@ namespace WireHops
 
 	QList<QPointF> crossings(const QVector<QPointF> &wire,
 							 const QList<QVector<QPointF>> &others,
-							 Mode mode);
+							 Mode mode,
+							 const QList<QVector<QPointF>> &under = {});
 	QPainterPath path(const QVector<QPointF> &wire,
 					  const QList<QPointF> &hops,
 					  Mode mode,

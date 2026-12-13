@@ -205,6 +205,67 @@ private slots:
 				 qPrintable(QStringLiteral("arc height %1").arg(farthest)));
 	}
 
+		//A wire hops over a track (passed as under) on any of its
+		//segments, whatever the mode; never at a shallow angle
+	void alwaysHopsOverTracks()
+	{
+		const auto vertical = line({50, -40}, {50, 40});
+		const auto horizontal = line({0, 0}, {100, 0});
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {horizontal}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Vertical, {vertical}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Horizontal, {vertical}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Horizontal,
+									 {line({0, 5}, {100, -5})}),
+				 QList<QPointF>());
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::None, {horizontal}),
+				 QList<QPointF>());
+			//Not under: a vertical wire still does not hop in horizontal mode
+		QCOMPARE(WireHops::crossings(vertical, {horizontal}, Mode::Horizontal),
+				 QList<QPointF>());
+	}
+
+		//A hop on a segment across the mode bulges a hop radius out, on
+		//the side of the other mode: right of a vertical segment, above
+		//a horizontal one
+	void pathArcAcrossTheMode_data()
+	{
+		QTest::addColumn<QVector<QPointF>>("wire");
+		QTest::addColumn<int>("mode");
+		QTest::addColumn<QPointF>("side");
+		QTest::newRow("down, horizontal mode") << line({50, -40}, {50, 40})
+				<< int(Mode::Horizontal) << QPointF(1, 0);
+		QTest::newRow("up, horizontal mode") << line({50, 40}, {50, -40})
+				<< int(Mode::Horizontal) << QPointF(1, 0);
+		QTest::newRow("right, vertical mode") << line({0, 0}, {100, 0})
+				<< int(Mode::Vertical) << QPointF(0, -1);
+		QTest::newRow("left, vertical mode") << line({100, 0}, {0, 0})
+				<< int(Mode::Vertical) << QPointF(0, -1);
+	}
+
+	void pathArcAcrossTheMode()
+	{
+		QFETCH(QVector<QPointF>, wire);
+		QFETCH(int, mode);
+		QFETCH(QPointF, side);
+		const QPointF hop(50, 0);
+		const QPainterPath path = WireHops::path(wire, {hop}, Mode(mode));
+		QCOMPARE(path.pointAtPercent(0), wire.first());
+		QVERIFY(QLineF(path.pointAtPercent(1), wire.last()).length() < 0.01);
+		qreal farthest = 0, other_side = 0;
+		for (int i = 0 ; i <= 400 ; ++i) {
+			const QPointF offset = path.pointAtPercent(i / 400.0) - hop;
+			const qreal out = offset.x() * side.x() + offset.y() * side.y();
+			farthest = qMax(farthest, out);
+			other_side = qMin(other_side, out);
+		}
+		QVERIFY2(qAbs(farthest - WireHops::radius) < 0.05,
+				 qPrintable(QStringLiteral("arc height %1").arg(farthest)));
+		QVERIFY(other_side > -0.01);
+	}
+
 	void pathWithoutHopsIsThePlainWire()
 	{
 		const QVector<QPointF> wire{{0, -40}, {0, 0}, {100, 0}};

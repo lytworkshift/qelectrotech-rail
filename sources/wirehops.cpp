@@ -107,7 +107,8 @@ namespace {
 								 const QList<QPointF> &hops, bool horizontal)
 	{
 		QList<QPointF> on_segment;
-		const bool slanted = isSlanted(a, b);
+		const bool slanted = isSlanted(a, b)
+				|| (horizontal ? isVertical(a, b) : isHorizontal(a, b));
 		for (const QPointF &hop : hops)
 		{
 			if (slanted
@@ -158,6 +159,9 @@ WireHops::Mode WireHops::fromString(const QString &string)
 	@param others : the points of every other wire that may cross it,
 	in scene coordinates
 	@param mode : which wire of a crossing hops
+	@param under : the points of the wires @a wire always hops over, on
+	any of its segments and whatever the mode, in scene coordinates: the
+	tracks a square wire crosses
 	@return the points where @a wire hops, in the order of @a wire.
 
 	A crossing is kept only if it lies strictly inside the segment of the
@@ -169,7 +173,8 @@ WireHops::Mode WireHops::fromString(const QString &string)
 */
 QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 								   const QList<QVector<QPointF>> &others,
-								   Mode mode)
+								   Mode mode,
+								   const QList<QVector<QPointF>> &under)
 {
 	QList<QPointF> hops;
 	if (mode == Mode::None || wire.size() < 2) {
@@ -183,12 +188,30 @@ QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 		const QPointF b = wire.at(i + 1);
 		const bool along = horizontal ? isHorizontal(a, b) : isVertical(a, b);
 		const bool slanted = isSlanted(a, b);
-		if (!along && !slanted) {
-			continue;
-		}
 
 		QList<QPointF> on_segment;
-		for (const auto &other : others)
+		for (const auto &other : under)
+		{
+			for (int j = 0 ; j < other.size() - 1 ; ++j)
+			{
+				const QPointF c = other.at(j);
+				const QPointF d = other.at(j + 1);
+				QPointF crossing;
+				if (QLineF(a, b).length() >= tolerance
+					&& QLineF(c, d).length() >= tolerance
+					&& !shallow(a, b, c, d)
+					&& QLineF(a, b).intersects(QLineF(c, d), &crossing)
+						== QLineF::BoundedIntersection
+					&& insideSegment(crossing, a, b, radius)
+					&& insideSegment(crossing, c, d, tolerance)) {
+					on_segment.append(crossing);
+				}
+			}
+		}
+
+			//Segments across the mode hop over tracks only
+		static const QList<QVector<QPointF>> none;
+		for (const auto &other : along || slanted ? others : none)
 		{
 			for (int j = 0 ; j < other.size() - 1 ; ++j)
 			{
@@ -285,17 +308,22 @@ QPainterPath WireHops::path(const QVector<QPointF> &points,
 											  : wire.at(i);
 		const QPointF b = corners.contains(i + 1) ? corners.value(i + 1).in
 												  : wire.at(i + 1);
+		const bool across = mode != Mode::None
+				&& (horizontal ? isVertical(a, b) : isHorizontal(a, b));
 		const bool slanted = mode != Mode::None && isSlanted(a, b);
 		const bool hops_here = mode != Mode::None
 				&& (horizontal ? isHorizontal(a, b) : isVertical(a, b));
 
-		if (slanted)
+		if (slanted || across)
 		{
 				//Along the segment, on the side a hop goes for the mode:
-				//above for horizontal hops, on the right for vertical ones
+				//above for horizontal hops, on the right for vertical ones.
+				//A segment across the mode, hopping over a track, takes the
+				//side of the other mode.
 			const QLineF line(a, b);
 			const QPointF unit = (b - a) / line.length();
-			const QPointF side = horizontal ? QPointF(0, -1) : QPointF(1, 0);
+			const QPointF side = horizontal != across ? QPointF(0, -1)
+													  : QPointF(1, 0);
 			const qreal start = qRadiansToDegrees(qAtan2(unit.y(), -unit.x()));
 				//Qt counts arc angles anticlockwise with y down
 			const qreal middle = qDegreesToRadians(start + 90);
