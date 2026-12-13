@@ -25,9 +25,10 @@ You are testing a QElectroTech branch that adds:
 4. **Terminal angles.** In the symbol editor, a terminal can point at any
    angle in degrees, for example 30 for the leg of a turnout. A track
    leaves such a terminal along its angle.
-5. **Hops on slanted parts.** With *Conductor crossings* set to a hop
-   (project properties), a slanted part of a track hops where it crosses another
-   wire. The part nearer the hop direction hops.
+5. **Hops and tracks.** With *Conductor crossings* set to a hop (project
+   properties), a track never hops. A wire crossing a track hops over it,
+   in either mode. Two tracks cross plainly, and no slanted crossing under
+   15 degrees hops. Tracks draw no junction dots.
 6. **DXF export** writes curved corners as curves.
 7. **Reset conductors** (right-click on a selected wire) removes the bends
    of a track.
@@ -52,6 +53,24 @@ Run every step again, but steps 8, 10, 13 and 14 first. Also try to
 repeat note 5 of the first report: the first *Reset conductors* once left
 a curved L-shaped wire. Write down every step before it, from opening the
 project, so it can be reproduced.
+
+### Third round
+
+The second report and the yard rebuild found:
+
+- Tracks hopped over each other and drew loops where turnout legs met.
+  Now two tracks never hop, and no slanted crossing under 15 degrees hops.
+- A track hopped over a square wire. Now a track never hops; the square
+  wire hops over it, in either mode, even on a part that runs across the
+  hop direction (it then hops to the side).
+- Tracks drew grey junction dots. Now no junction dot is drawn on a track
+  or made by one.
+- Two angled terminals close together, or a bend close to one, made a
+  spike. Now the track runs straight from the terminal when its next
+  point is less than two grid steps away.
+
+Run steps 15 and 16 first. A crossing inside a curved corner draws no hop;
+that is known and is not a failure.
 
 ### Build
 
@@ -148,9 +167,11 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
 
 15. In the project properties, set *Conductor crossings* to *Hop on
     horizontal conductors*.
-    Draw a track crossing a vertical wire. The track hops, with the arc
-    above it. Switch to vertical hops: now the vertical wire hops.
-16. Draw two tracks crossing in an X. Exactly one of them hops.
+    Draw a track crossing a vertical square wire, then one crossing a
+    horizontal square wire. Each time the square wire hops and the track
+    stays straight. Switch to vertical hops: the same.
+16. Draw two tracks crossing in an X, and a turnout whose legs leave at
+    about 10 degrees apart. No track hops.
 
 **Export and print**
 
