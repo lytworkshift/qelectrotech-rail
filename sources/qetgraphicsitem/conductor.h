@@ -337,9 +337,11 @@ class Conductor : public QGraphicsObject
 		static QBrush conductor_brush;
 		static bool pen_and_brush_initialized;
 		QPainterPath m_path;
-			/// The bends of a track wire, kept when it is turned back
-			/// into an orthogonal one so turning it into a track again
-			/// finds them
+			/// The bends of a track wire, kept while the project is open
+			/// when it is turned into an orthogonal one, so turning it into
+			/// a track again finds them. A saved project keeps only the
+			/// shape a wire draws: the bends of a track, the segments of
+			/// an orthogonal wire.
 		TrackBends m_track_bends;
 			/// The bends of a track wire as they were when the user
 			/// started moving one, and the bend moved, for its undo
