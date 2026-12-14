@@ -293,7 +293,9 @@ void PartTerminal::setRotation(qreal angle) {
 	const qreal own_angle = d->m_angle;
 	setOrientation(new_ori);
 	if (own_angle >= 0)
-		setAngle(own_angle + diffAngle);
+			//Brought into 0 to 360: a turn back can go below 0, which
+			//setAngle() reads as no angle
+		setAngle(TerminalData::normalizedAngle(own_angle + diffAngle));
 	updateSecondPoint();
 	prepareGeometryChange();
 	emit orientationChanged(); // all terminal-signals call "updateForm"
@@ -323,7 +325,7 @@ void PartTerminal::flip(qreal axis_y) {
 	d->m_pos.setX(         pos().x());
 	d->m_pos.setY(2 * axis_y - pos().y());
 	if (d->m_angle >= 0)
-		setAngle(180 - d->m_angle);
+		setAngle(TerminalData::normalizedAngle(180 - d->m_angle));
 	else switch (d->m_orientation) {
 		case Qet::North : setOrientation(Qet::South);
 						  break;
