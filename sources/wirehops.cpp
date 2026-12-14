@@ -191,6 +191,7 @@ namespace {
 							   const QList<QVector<QPointF>> &under,
 							   bool horizontal)
 	{
+		using WireHops::radius;
 		QList<QPointF> hops;
 		for (int i = 0 ; i < wire.size() - 1 ; ++i)
 		{
