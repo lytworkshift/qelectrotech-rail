@@ -341,9 +341,15 @@ private slots:
 
 		QUndoStack &stack = m_diagram->undoStack();
 		const int steps = stack.count();
+			//Pressed and released, with no move between: a move would put
+			//a new bend on the grid, out of line
 		const QVector<QPointF> handles = m_wire->handlerPoints();
-		for (const QPointF &handle : handles)
-			QVERIFY(drag(scene(handle), scene(handle)));
+		for (const QPointF &handle : handles) {
+			QetGraphicsHandlerItem *handler = handlerAt(scene(handle));
+			QVERIFY(handler);
+			mouse(m_diagram, handler, QEvent::GraphicsSceneMousePress, scene(handle));
+			mouse(m_diagram, handler, QEvent::GraphicsSceneMouseRelease, scene(handle));
+		}
 		QCOMPARE(stack.count(), steps);
 		QCOMPARE(m_wire->trackBends().count(), 1);
 	}
