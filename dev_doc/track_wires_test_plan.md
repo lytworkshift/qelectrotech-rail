@@ -72,6 +72,27 @@ The second report and the yard rebuild found:
 Run steps 15 and 16 first. A crossing inside a curved corner draws no hop;
 that is known and is not a failure.
 
+### Fourth round
+
+The third report and a code review found:
+
+- No hop where a wire crossed a track exactly on one of its points (the
+  end of the short part out of a terminal, or the bend of a track). Now
+  it hops. A track bending on a wire and coming back on the same side
+  is not a crossing.
+- Curved corners were written to DXF as many short straight parts. Now
+  each is one arc: a vertex with a bulge.
+- A wire crossing the curve of a track hopped at the corner the curve
+  cuts. Now it hops on the curve.
+- A saved track drew square when the project's new wires were tracks
+  too. Now it is drawn through its bends.
+- A terminal at an angle past south lost its angle when flipped, or
+  when a turn was undone. Now it keeps it.
+- A curve handle grabbed after a zoom made the curve jump. Now it does
+  not.
+- A click on a bend handle without a move could make an empty undo
+  step. Now it makes none.
+
 ### Build
 
 ```sh
@@ -248,7 +269,7 @@ These run on Linux under Xvfb with Qt 6.10:
   (`tst_trackwirehandles`, `tst_terminalangle`, `tst_terminalangleeditor`)
 - the shape staying with each wire (`tst_conductormultiedit`)
 - `.qet` and database round trips, and scripting (`tst_databasewriter`)
-- DXF curves (`tst_trackwires`)
+- DXF curves, as arcs turning the way the wire does (`tst_trackwires`)
 - every example project resaved, and exported to PDF and DXF, unchanged
 - qet-verify: project files, English text, save check, qetdb round trip
   and qetdb new data all PASS; the how-to video check was not run
