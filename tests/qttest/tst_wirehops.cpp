@@ -227,6 +227,43 @@ private slots:
 				 QList<QPointF>());
 	}
 
+		//Points where a wire runs straight on go; corners and turns back stay
+	void straightened()
+	{
+		QCOMPARE(WireHops::straightened({{0, 0}, {10, 0}, {10, 0}, {50, 0}, {50, 40}}),
+				 (QVector<QPointF>{{0, 0}, {50, 0}, {50, 40}}));
+		QCOMPARE(WireHops::straightened({{0, 0}, {50, 0}, {20, 0}}),
+				 (QVector<QPointF>{{0, 0}, {50, 0}, {20, 0}}));
+	}
+
+		//A crossing on a point where a wire runs straight on, or on the
+		//bend of a track going through the wire, still hops
+	void hopOnAPointOfTheWire()
+	{
+		const auto horizontal = line({0, 0}, {100, 0});
+		const QVector<QPointF> jointed{{50, -40}, {50, 0}, {50, 40}};
+		QCOMPARE(WireHops::crossings(jointed, {}, Mode::Horizontal, {horizontal}),
+				 QList<QPointF>());
+		QCOMPARE(WireHops::crossings(WireHops::straightened(jointed), {},
+									 Mode::Horizontal, {horizontal}),
+				 (QList<QPointF>{{50, 0}}));
+
+		const auto vertical = line({50, -40}, {50, 40});
+		const QVector<QPointF> through{{0, -20}, {50, 0}, {100, 20}};
+		const QVector<QPointF> touching{{0, -20}, {50, 0}, {0, 20}};
+		const QVector<QPointF> shallow{{0, -2}, {50, 0}, {100, 2}};
+		const QVector<QPointF> square{{20, -10}, {50, -10}, {50, 10}, {80, 10}};
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {through}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {touching}),
+				 QList<QPointF>());
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Horizontal, {shallow}),
+				 QList<QPointF>());
+			//A track running along the wire for a while is no crossing
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {square}),
+				 QList<QPointF>());
+	}
+
 		//A hop on a segment across the mode bulges a hop radius out, on
 		//the side of the other mode: right of a vertical segment, above
 		//a horizontal one

@@ -57,6 +57,7 @@ namespace WireHops
 		///meet
 	constexpr qreal min_angle = 15.0;
 
+	QVector<QPointF> straightened(const QVector<QPointF> &wire);
 	QString toString(Mode mode);
 	Mode fromString(const QString &string);
 

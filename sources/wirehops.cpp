@@ -128,6 +128,36 @@ namespace {
 }
 
 /**
+	@brief WireHops::straightened
+	@return @a wire without the points where it runs straight on, nor
+	repeated points: a square wire keeps such points where the short
+	parts out of its terminals end, and a crossing there would lie at
+	the end of two segments and hop on neither
+*/
+QVector<QPointF> WireHops::straightened(const QVector<QPointF> &wire)
+{
+	QVector<QPointF> points;
+	for (const QPointF &point : wire)
+	{
+		if (!points.isEmpty() && QLineF(points.last(), point).length() < tolerance) {
+			continue;
+		}
+		if (points.size() >= 2)
+		{
+			const QPointF a = points.last() - points.at(points.size() - 2);
+			const QPointF b = point - points.last();
+			const qreal cross = a.x() * b.y() - a.y() * b.x();
+			if (qAbs(cross) < tolerance * QLineF(QPointF(), a).length()
+				&& QPointF::dotProduct(a, b) > 0) {
+				points.removeLast();
+			}
+		}
+		points.append(point);
+	}
+	return points;
+}
+
+/**
 	@brief WireHops::toString
 	@return the value written in the project file for @a mode
 */
@@ -196,6 +226,26 @@ QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 			{
 				const QPointF c = other.at(j);
 				const QPointF d = other.at(j + 1);
+					//A track bending on this segment and going on to its
+					//other side crosses it at the bend
+				if (j > 0)
+				{
+					const QPointF p = other.at(j - 1);
+					const QLineF line(a, b);
+					const auto side = [&line](const QPointF &q) {
+						const QPointF r = q - line.p1();
+						return (line.dx() * r.y() - line.dy() * r.x())
+								/ qMax(line.length(), tolerance);
+					};
+					if (side(p) * side(d) < 0
+						&& qAbs(side(p)) >= tolerance && qAbs(side(d)) >= tolerance
+						&& qAbs(side(c)) < tolerance
+						&& !shallow(a, b, p, c) && !shallow(a, b, c, d)
+						&& insideSegment(c, a, b, radius)) {
+						on_segment.append(c);
+						continue;
+					}
+				}
 				QPointF crossing;
 				if (QLineF(a, b).length() >= tolerance
 					&& QLineF(c, d).length() >= tolerance

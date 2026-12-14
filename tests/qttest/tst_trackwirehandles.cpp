@@ -437,6 +437,28 @@ private slots:
 		}
 	}
 
+		//A square wire hops over a track where the track bends on it
+	void hopOnTheBendOfATrack()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		Element *above = symbol(m_diagram, {250, 0});
+		Element *below = symbol(m_diagram, {250, 400});
+		QVERIFY(above && below);
+		auto *cable = new Conductor(bottom(above), top(below));
+		m_diagram->addItem(cable);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(250, 200)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		QVERIFY(QLineF(scene(m_wire->handlerPoints().first()),
+					   QPointF(250, 200)).length() < 1e-6);
+
+		m_project->setWireHops(WireHops::Mode::Horizontal);
+		QCOMPARE(m_wire->paintedPath(), m_wire->path());
+		const QRectF hopped = cable->mapRectToScene(cable->paintedPath().boundingRect());
+		QVERIFY2(hopped.right() > 250 + WireHops::radius - 0.01,
+				 qPrintable(QString::number(hopped.right())));
+	}
+
 		//A track draws no junction dot and makes none on another wire
 		//of the same potential
 	void trackMakesNoJunctionDot()

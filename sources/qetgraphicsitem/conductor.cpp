@@ -3373,13 +3373,9 @@ QPainterPath Conductor::paintedPath() const
 	m_hops_generation = s_conductor_geometry_generation;
 	m_hops_mode = int(mode);
 
-	const QList<QPointF> points = segmentsToPoints();
-	if (points.size() < 2) {
+	const QList<QPointF> segment_points = segmentsToPoints();
+	if (segment_points.size() < 2) {
 		return m_hops_path;
-	}
-	QVector<QPointF> wire;
-	for (const QPointF &point : points) {
-		wire.append(mapToScene(point));
 	}
 
 		//A conductor crossing this one has path bounds overlapping its own;
@@ -3396,6 +3392,17 @@ QPainterPath Conductor::paintedPath() const
 		}
 	}
 
+		//Crossing a track, the wire runs straight through its own points
+		//in line, so a crossing on one of them hops too
+	QVector<QPointF> points(segment_points.begin(), segment_points.end());
+	if (!tracks.isEmpty()) {
+		points = WireHops::straightened(points);
+	}
+	QVector<QPointF> wire;
+	for (const QPointF &point : std::as_const(points)) {
+		wire.append(mapToScene(point));
+	}
+
 	const QList<QPointF> scene_hops = WireHops::crossings(wire, others, mode,
 														  tracks);
 	if (!scene_hops.isEmpty())
@@ -3404,8 +3411,8 @@ QPainterPath Conductor::paintedPath() const
 		for (const QPointF &hop : scene_hops) {
 			hops.append(mapFromScene(hop));
 		}
-		m_hops_path = WireHops::path(QVector<QPointF>(points.begin(), points.end()),
-									 hops, mode, m_properties.m_corner_radius);
+		m_hops_path = WireHops::path(points, hops, mode,
+									 m_properties.m_corner_radius);
 	}
 	return m_hops_path;
 }
