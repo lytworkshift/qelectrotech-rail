@@ -1668,6 +1668,11 @@ bool Conductor::fromXml(QDomElement &dom_element)
 		if (const auto edited = diagram()->project()->dataBase()->takeUnbuiltWireEdit(m_uuid))
 			pr = *edited;
 	setProperties(pr);
+		//A track runs through its bends. The path read above is that of a
+		//square wire, and stays when the properties already said track,
+		//as in a project whose new wires are tracks.
+	if (isTrack())
+		updatePath();
 	storeLayout();
 	storePath();
 	storeSequence();

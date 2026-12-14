@@ -542,6 +542,28 @@ private slots:
 		QCOMPARE(shown.cond_size, ConductorPropertiesWidget::trackStyleLineSize);
 	}
 
+		//Read back in a project whose new wires are tracks too, a track
+		//still runs through its bends
+	void trackComesBackWhenNewWiresAreTracks()
+	{
+		setShape(ConductorProperties::Routing::Track, 40);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(400, 300)));
+		const QPainterPath drawn = m_wire->path();
+		QDomDocument document;
+		QHash<Terminal *, int> table;
+		const QDomElement saved = m_wire->toXml(document, table);
+
+		m_diagram->defaultConductorProperties = m_wire->properties();
+		auto *read = new Conductor(m_wire->terminal1, m_wire->terminal2);
+		m_diagram->addItem(read);
+		QVERIFY(read->isTrack());
+		QDomElement element = saved;
+		QVERIFY(read->fromXml(element));
+		QCOMPARE(read->trackBends(), m_wire->trackBends());
+		QCOMPARE(read->path(), drawn);
+	}
+
 		//Saved and read back, a track keeps its bends and draws the same
 	void trackComesBackFromXml()
 	{
