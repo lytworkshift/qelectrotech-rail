@@ -29,8 +29,10 @@
 #include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
 #include "qetproject.h"
 #include "ui/conductorpropertieswidget.h"
+#include "wirehops.h"
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
+#include <QGraphicsView>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QUndoStack>
@@ -85,6 +87,50 @@ class tst_trackwirehandles : public QObject
 		for (Terminal *t : element->terminals())
 			if (t->scenePos().y() < found->scenePos().y()) found = t;
 		return found;
+	}
+
+	static Terminal *bottom(Element *element)
+	{
+		Terminal *found = element->terminals().value(0);
+		for (Terminal *t : element->terminals())
+			if (t->scenePos().y() > found->scenePos().y()) found = t;
+		return found;
+	}
+
+		/// The terminal of a symbol placed at @p pos, pointing at 120
+		/// degrees: down to the right, 30 degrees below the horizontal
+	static Terminal *angledLeg(Diagram *diagram, const QPointF &pos)
+	{
+		auto *collection = diagram->project()->embeddedElementCollection();
+		const QString name = QStringLiteral("test_angled");
+		if (!collection->exist(QStringLiteral("import/%1.elmt").arg(name))) {
+			QDomDocument definition;
+			definition.setContent(QString(R"(<definition type="element" link_type="simple" uuid="%1" width="40" height="40" hotspot_x="20" hotspot_y="20">
+<names><name lang="en">Angled</name></names>
+<description><line x1="-10" y1="0" x2="10" y2="0"/>
+<terminal x="10" y="5" orientation="e" angle="120" uuid="%2"/>
+</description></definition>)").arg(QUuid::createUuid().toString(), QUuid::createUuid().toString()));
+			if (!collection->addElementDefinition(QStringLiteral("import"), name,
+												  definition.documentElement()))
+				return nullptr;
+		}
+		int state = 0;
+		Element *element = ElementFactory::Instance()->createElement(
+			ElementsLocation(QStringLiteral("embed://import/%1.elmt").arg(name),
+							 diagram->project()),
+			nullptr, &state);
+		if (state || !element) return nullptr;
+		diagram->addItem(element);
+		element->setPos(pos);
+		return element->terminals().value(0);
+	}
+
+		/// Make @p wire a track
+	static void makeTrack(Conductor *wire)
+	{
+		ConductorProperties properties = wire->properties();
+		properties.m_routing = ConductorProperties::Routing::Track;
+		wire->setProperties(properties);
 	}
 
 	static void mouse(QGraphicsScene *scene, QGraphicsItem *item, QEvent::Type type,
@@ -277,29 +323,61 @@ private slots:
 		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
 	}
 
+		//A click on a handle that makes no change makes no undo step, even
+		//after a symbol moved so that a bend is nearer the other terminal
+	void clickWithoutMoveMakesNoStep()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(150, 250)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		QCOMPARE(m_wire->trackBends().bends().first().terminal, 1);
+
+		Element *far = m_wire->terminal2->parentElement();
+		far->setPos(far->pos() + QPointF(-220, 160));
+		m_wire->terminal2->updateConductor();
+		const QPointF bend = scene(m_wire->handlerPoints().first());
+		QVERIFY(QLineF(bend, QPointF(150, 250)).length() < 1e-6);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+			//Pressed and released, with no move between: a move would put
+			//a new bend on the grid, out of line
+		const QVector<QPointF> handles = m_wire->handlerPoints();
+		for (const QPointF &handle : handles) {
+			QetGraphicsHandlerItem *handler = handlerAt(scene(handle));
+			QVERIFY(handler);
+			mouse(m_diagram, handler, QEvent::GraphicsSceneMousePress, scene(handle));
+			mouse(m_diagram, handler, QEvent::GraphicsSceneMouseRelease, scene(handle));
+		}
+		QCOMPARE(stack.count(), steps);
+		QCOMPARE(m_wire->trackBends().count(), 1);
+	}
+
+		//A curve handle placed at one zoom and grabbed at another keeps
+		//the radius until the mouse moves
+	void curveHandleSteadyAfterAZoom()
+	{
+		QGraphicsView view(m_diagram);
+		setShape(ConductorProperties::Routing::Orthogonal, 10);
+		m_wire->setSelected(true);
+		const QPointF from = scene(m_wire->cornerHandlerPoints().first());
+		view.scale(4, 4);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+		QVERIFY(drag(from, from));
+		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
+		QCOMPARE(stack.count(), steps);
+	}
+
 		//A track leaves a terminal with an angle along that angle, then
 		//turns freely; the lead has no handle and is never a bend
 	void trackLeavesAnAngledTerminalAlongIt()
 	{
-		auto *collection = m_project->embeddedElementCollection();
-		QDomDocument definition;
-		definition.setContent(QString(R"(<definition type="element" link_type="simple" uuid="%1" width="40" height="40" hotspot_x="20" hotspot_y="20">
-<names><name lang="en">Angled</name></names>
-<description><line x1="-10" y1="0" x2="10" y2="0"/>
-<terminal x="10" y="5" orientation="e" angle="120" uuid="%2"/>
-</description></definition>)").arg(QUuid::createUuid().toString(), QUuid::createUuid().toString()));
-		QVERIFY(collection->addElementDefinition(QStringLiteral("import"),
-												 QStringLiteral("test_angled"),
-												 definition.documentElement()));
-		int state = 0;
-		Element *turnout = ElementFactory::Instance()->createElement(
-			ElementsLocation(QStringLiteral("embed://import/test_angled.elmt"), m_project),
-			nullptr, &state);
-		QVERIFY(!state && turnout);
-		m_diagram->addItem(turnout);
-		turnout->setPos(100, 100);
-		Terminal *leg = turnout->terminals().value(0);
+		Terminal *leg = angledLeg(m_diagram, {100, 100});
 		QVERIFY(leg);
+		Element *turnout = leg->parentElement();
 			//120 degrees clockwise from north: down to the right, 30
 			//degrees below the horizontal
 		const QPointF out = leg->angleDirection();
@@ -309,9 +387,7 @@ private slots:
 
 		auto *track = new Conductor(leg, m_wire->terminal2);
 		m_diagram->addItem(track);
-		ConductorProperties properties = track->properties();
-		properties.m_routing = ConductorProperties::Routing::Track;
-		track->setProperties(properties);
+		makeTrack(track);
 
 		const QList<QPointF> points = pointsOf(track);
 		QCOMPARE(points.size(), 3);
@@ -338,6 +414,161 @@ private slots:
 		const QList<QPointF> after = pointsOf(track);
 		QVERIFY(QLineF(track->mapToScene(after.at(1)) - leg->dockConductor(),
 					   turned * Conductor::track_lead).length() < 1e-6);
+	}
+
+		//A lead is left out where the wire would turn back on it: next
+		//to a close terminal, or to a bend near the terminal
+	void leadLeftOutNearTheNextPoint()
+	{
+		Terminal *leg = angledLeg(m_diagram, {100, 100});
+		QVERIFY(leg);
+		const QPointF dock = leg->dockConductor();
+		Element *other = symbol(m_diagram, {0, 0});
+		QVERIFY(other);
+		Terminal *end = top(other);
+		const auto putEndAt = [&](const QPointF &target) {
+			other->setPos(other->pos() + target - end->dockConductor());
+			end->updateConductor();
+		};
+		putEndAt(dock + QPointF(12, 5));
+		auto *track = new Conductor(leg, end);
+		m_diagram->addItem(track);
+		makeTrack(track);
+		QCOMPARE(pointsOf(track).size(), 2);
+
+			//Far enough, the lead is back
+		putEndAt(dock + QPointF(100, 60));
+		QCOMPARE(pointsOf(track).size(), 3);
+
+			//A bend one lead from the terminal: no lead before it
+		const QPointF start = track->mapFromScene(dock);
+		track->setTrackBends(TrackBends({{1, QPointF(8, 8)}}));
+		QList<QPointF> points = pointsOf(track);
+		QCOMPARE(points.size(), 3);
+		QCOMPARE(points.at(1), start + QPointF(8, 8));
+		track->setTrackBends(TrackBends({{1, QPointF(40, 40)}}));
+		QCOMPARE(pointsOf(track).size(), 4);
+	}
+
+		//A track never hops: two tracks cross plainly, and a square wire
+		//crossing a track hops over it in either mode
+	void tracksNeverHop()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+			//A straight wire down x = 250, crossing the track
+		Element *above = symbol(m_diagram, {250, 0});
+		Element *below = symbol(m_diagram, {250, 400});
+		QVERIFY(above && below);
+		auto *cable = new Conductor(bottom(above), top(below));
+		m_diagram->addItem(cable);
+		for (const QPointF &point : pointsOf(cable))
+			QVERIFY2(qAbs(cable->mapToScene(point).x() - 250) < 1e-6,
+					 qPrintable(QStringLiteral("%1, %2").arg(cable->mapToScene(point).x())
+								.arg(cable->mapToScene(point).y())));
+
+		for (WireHops::Mode mode : {WireHops::Mode::Horizontal,
+									WireHops::Mode::Vertical}) {
+			m_project->setWireHops(mode);
+			QCOMPARE(m_wire->paintedPath(), m_wire->path());
+			QVERIFY(cable->paintedPath() != cable->path());
+		}
+
+			//The vertical wire a track, crossed by the top of a square wire
+		makeTrack(cable);
+		QCOMPARE(m_wire->paintedPath(), m_wire->path());
+		QCOMPARE(cable->paintedPath(), cable->path());
+		setShape(ConductorProperties::Routing::Orthogonal, 0);
+		for (WireHops::Mode mode : {WireHops::Mode::Horizontal,
+									WireHops::Mode::Vertical}) {
+			m_project->setWireHops(mode);
+			QCOMPARE(cable->paintedPath(), cable->path());
+			QVERIFY(m_wire->paintedPath() != m_wire->path());
+		}
+	}
+
+		//A square wire hops over a track where the track bends on it
+	void hopOnTheBendOfATrack()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		Element *above = symbol(m_diagram, {250, 0});
+		Element *below = symbol(m_diagram, {250, 400});
+		QVERIFY(above && below);
+		auto *cable = new Conductor(bottom(above), top(below));
+		m_diagram->addItem(cable);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(250, 200)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		QVERIFY(QLineF(scene(m_wire->handlerPoints().first()),
+					   QPointF(250, 200)).length() < 1e-6);
+
+		m_project->setWireHops(WireHops::Mode::Horizontal);
+		QCOMPARE(m_wire->paintedPath(), m_wire->path());
+		const QRectF hopped = cable->mapRectToScene(cable->paintedPath().boundingRect());
+		QVERIFY2(hopped.right() > 250 + WireHops::radius - 0.01,
+				 qPrintable(QString::number(hopped.right())));
+	}
+
+		//A wire crossing the curve of a track hops where the curve is
+		//drawn, not at the corner the curve cuts
+	void hopOnTheCurveOfATrack()
+	{
+		setShape(ConductorProperties::Routing::Track, 40);
+		m_wire->setSelected(true);
+			//An L: up from (100, 280), then right to (400, 80)
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(100, 80)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		m_wire->setSelected(false);
+
+			//Where the curve of the track crosses x = 110
+		const QPainterPath curve = m_wire->mapToScene(m_wire->path());
+		qreal curve_y = 0, nearest = -1;
+		for (int i = 0 ; i <= 2000 ; ++i) {
+			const QPointF point = curve.pointAtPercent(i / 2000.0);
+			if (point.y() < 200
+				&& (nearest < 0 || qAbs(point.x() - 110) < nearest)) {
+				nearest = qAbs(point.x() - 110);
+				curve_y = point.y();
+			}
+		}
+		QVERIFY2(curve_y > 85, qPrintable(QString::number(curve_y)));
+
+		Element *above = symbol(m_diagram, {110, 0});
+		Element *below = symbol(m_diagram, {110, 400});
+		QVERIFY(above && below);
+		auto *cable = new Conductor(bottom(above), top(below));
+		m_diagram->addItem(cable);
+		m_project->setWireHops(WireHops::Mode::Horizontal);
+
+			//The hop bulges right of the cable: find its top
+		const QPainterPath hopped = cable->mapToScene(cable->paintedPath());
+		QPointF top_of_hop(0, 0);
+		for (int i = 0 ; i <= 4000 ; ++i) {
+			const QPointF point = hopped.pointAtPercent(i / 4000.0);
+			if (point.x() > top_of_hop.x())
+				top_of_hop = point;
+		}
+		QVERIFY2(top_of_hop.x() > 110 + WireHops::radius - 0.05,
+				 qPrintable(QString::number(top_of_hop.x())));
+		QVERIFY2(qAbs(top_of_hop.y() - curve_y) < 1,
+				 qPrintable(QStringLiteral("hop at %1, curve at %2")
+							.arg(top_of_hop.y()).arg(curve_y)));
+	}
+
+		//A track draws no junction dot and makes none on another wire
+		//of the same potential
+	void trackMakesNoJunctionDot()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		Element *k3 = symbol(m_diagram, {300, 300});
+		QVERIFY(k3);
+		auto *branch = new Conductor(m_wire->terminal1, top(k3));
+		m_diagram->addItem(branch);
+		QVERIFY(branch->junctions().isEmpty());
+
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(200, 270)));
+		QVERIFY(m_wire->junctions().isEmpty());
+		QVERIFY(branch->junctions().isEmpty());
 	}
 
 		//On a sharp bend, a handle's width of space stays between the
@@ -404,6 +635,28 @@ private slots:
 		QCOMPARE(shown.m_corner_radius,
 				 ConductorPropertiesWidget::trackStyleCornerRadius);
 		QCOMPARE(shown.cond_size, ConductorPropertiesWidget::trackStyleLineSize);
+	}
+
+		//Read back in a project whose new wires are tracks too, a track
+		//still runs through its bends
+	void trackComesBackWhenNewWiresAreTracks()
+	{
+		setShape(ConductorProperties::Routing::Track, 40);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(400, 300)));
+		const QPainterPath drawn = m_wire->path();
+		QDomDocument document;
+		QHash<Terminal *, int> table;
+		const QDomElement saved = m_wire->toXml(document, table);
+
+		m_diagram->defaultConductorProperties = m_wire->properties();
+		auto *read = new Conductor(m_wire->terminal1, m_wire->terminal2);
+		m_diagram->addItem(read);
+		QVERIFY(read->isTrack());
+		QDomElement element = saved;
+		QVERIFY(read->fromXml(element));
+		QCOMPARE(read->trackBends(), m_wire->trackBends());
+		QCOMPARE(read->path(), drawn);
 	}
 
 		//Saved and read back, a track keeps its bends and draws the same

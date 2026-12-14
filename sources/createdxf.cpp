@@ -1080,10 +1080,13 @@ void Createdxf::drawTextAligned(
 	@param poly
 	@param colorcode
 	@param preScaled
+	@param bulges : for each vertex, the bulge (group 42) of an arc from
+	it to the next one; none, or 0, for a straight part
 */
 void Createdxf::drawPolyline(const QString &filepath,
 	const QPolygonF &poly,
-	const int &colorcode, bool preScaled)
+	const int &colorcode, bool preScaled,
+	const QVector<qreal> &bulges)
 {
 	qreal x,y;
 	if (!filepath.isEmpty()) {
@@ -1113,8 +1116,9 @@ void Createdxf::drawPolyline(const QString &filepath,
 		To_Dxf << 0         << "\r\n";
 		To_Dxf << 30        << "\r\n";
 		To_Dxf << 0        << "\r\n";
-		foreach(QPointF p, poly)
+		for (int i = 0 ; i < poly.size() ; ++i)
 		{
+		const QPointF p = poly.at(i);
 		if(preScaled) {
 			x = p.x();
 			y = p.y();
@@ -1135,6 +1139,12 @@ void Createdxf::drawPolyline(const QString &filepath,
 		To_Dxf << y         << "\r\n";    // Y in UCS (User Coordinate System)coordinates
 		To_Dxf << 30        << "\r\n";
 		To_Dxf << 0.0       << "\r\n";    // Z in UCS (User Coordinate System)coordinates
+			// An arc from this vertex to the next: the tangent of a
+			// quarter of its angle, positive anticlockwise
+		if (i < bulges.size() && bulges.at(i) != 0) {
+			To_Dxf << 42        << "\r\n";
+			To_Dxf << bulges.at(i) << "\r\n";
+		}
 		}
 
 		To_Dxf << 0         << "\r\n";

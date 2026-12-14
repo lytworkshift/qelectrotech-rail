@@ -133,6 +133,10 @@ private slots:
 		QTest::newRow("slanted, other ends on it") << leg << line({50, 0}, {50, 40}) << h << QList<QPointF>();
 		QTest::newRow("slanted, misses") << leg << line({150, -40}, {150, 40}) << h << QList<QPointF>();
 		QTest::newRow("slanted, too near its end") << leg << line({2, -40}, {2, 40}) << h << QList<QPointF>();
+			// Legs of a turnout meeting at about 6 and 20 degrees
+		QTest::newRow("horizontal over a shallow slant") << horizontal << line({0, 5}, {100, -5}) << h << QList<QPointF>();
+		QTest::newRow("shallow slant over a slant") << line({0, 5}, {100, -5}) << line({0, -5}, {100, 5}) << h << QList<QPointF>();
+		QTest::newRow("horizontal over a 20 degree slant") << horizontal << line({0, 18}, {100, -18}) << h << QList<QPointF>{{50, 0}};
 	}
 
 	void slantedCrossing()
@@ -199,6 +203,114 @@ private slots:
 		}
 		QVERIFY2(qAbs(farthest - WireHops::radius) < 0.05,
 				 qPrintable(QStringLiteral("arc height %1").arg(farthest)));
+	}
+
+		//A wire hops over a track (passed as under) on any of its
+		//segments, whatever the mode; never at a shallow angle
+	void alwaysHopsOverTracks()
+	{
+		const auto vertical = line({50, -40}, {50, 40});
+		const auto horizontal = line({0, 0}, {100, 0});
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {horizontal}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Vertical, {vertical}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Horizontal, {vertical}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Horizontal,
+									 {line({0, 5}, {100, -5})}),
+				 QList<QPointF>());
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::None, {horizontal}),
+				 QList<QPointF>());
+			//Not under: a vertical wire still does not hop in horizontal mode
+		QCOMPARE(WireHops::crossings(vertical, {horizontal}, Mode::Horizontal),
+				 QList<QPointF>());
+	}
+
+		//Points where a wire runs straight on go; corners and turns back stay
+	void straightened()
+	{
+		QCOMPARE(WireHops::straightened({{0, 0}, {10, 0}, {10, 0}, {50, 0}, {50, 40}}),
+				 (QVector<QPointF>{{0, 0}, {50, 0}, {50, 40}}));
+		QCOMPARE(WireHops::straightened({{0, 0}, {50, 0}, {20, 0}}),
+				 (QVector<QPointF>{{0, 0}, {50, 0}, {20, 0}}));
+	}
+
+		//A crossing on a point where a wire runs straight on, or on the
+		//bend of a track going through the wire, still hops
+	void hopOnAPointOfTheWire()
+	{
+		const auto horizontal = line({0, 0}, {100, 0});
+		const QVector<QPointF> jointed{{50, -40}, {50, 0}, {50, 40}};
+		QCOMPARE(WireHops::crossings(jointed, {}, Mode::Horizontal, {horizontal}),
+				 (QList<QPointF>{{50, 0}}));
+			//Over a square wire, a crossing on a point in line still does
+			//not hop, with or without a track elsewhere
+		const QVector<QPointF> flat{{0, 0}, {50, 0}, {100, 0}};
+		const auto upright = line({50, -40}, {50, 40});
+		const auto far_track = line({0, 100}, {100, 140});
+		QCOMPARE(WireHops::crossings(flat, {upright}, Mode::Horizontal), QList<QPointF>());
+		QCOMPARE(WireHops::crossings(flat, {upright}, Mode::Horizontal, {far_track}),
+				 QList<QPointF>());
+			//Hops over wires and tracks together, in the order of the wire
+		const QVector<QPointF> long_wire{{0, 0}, {50, 0}, {200, 0}};
+		QCOMPARE(WireHops::crossings(long_wire, {line({150, -40}, {150, 40})},
+									 Mode::Horizontal, {line({50, -40}, {50, 40})}),
+				 (QList<QPointF>{{50, 0}, {150, 0}}));
+
+		const auto vertical = line({50, -40}, {50, 40});
+		const QVector<QPointF> through{{0, -20}, {50, 0}, {100, 20}};
+		const QVector<QPointF> touching{{0, -20}, {50, 0}, {0, 20}};
+		const QVector<QPointF> shallow{{0, -2}, {50, 0}, {100, 2}};
+		const QVector<QPointF> square{{20, -10}, {50, -10}, {50, 10}, {80, 10}};
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {through}),
+				 (QList<QPointF>{{50, 0}}));
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {touching}),
+				 QList<QPointF>());
+		QCOMPARE(WireHops::crossings(horizontal, {}, Mode::Horizontal, {shallow}),
+				 QList<QPointF>());
+			//A track running along the wire for a while is no crossing
+		QCOMPARE(WireHops::crossings(vertical, {}, Mode::Horizontal, {square}),
+				 QList<QPointF>());
+	}
+
+		//A hop on a segment across the mode bulges a hop radius out, on
+		//the side of the other mode: right of a vertical segment, above
+		//a horizontal one
+	void pathArcAcrossTheMode_data()
+	{
+		QTest::addColumn<QVector<QPointF>>("wire");
+		QTest::addColumn<int>("mode");
+		QTest::addColumn<QPointF>("side");
+		QTest::newRow("down, horizontal mode") << line({50, -40}, {50, 40})
+				<< int(Mode::Horizontal) << QPointF(1, 0);
+		QTest::newRow("up, horizontal mode") << line({50, 40}, {50, -40})
+				<< int(Mode::Horizontal) << QPointF(1, 0);
+		QTest::newRow("right, vertical mode") << line({0, 0}, {100, 0})
+				<< int(Mode::Vertical) << QPointF(0, -1);
+		QTest::newRow("left, vertical mode") << line({100, 0}, {0, 0})
+				<< int(Mode::Vertical) << QPointF(0, -1);
+	}
+
+	void pathArcAcrossTheMode()
+	{
+		QFETCH(QVector<QPointF>, wire);
+		QFETCH(int, mode);
+		QFETCH(QPointF, side);
+		const QPointF hop(50, 0);
+		const QPainterPath path = WireHops::path(wire, {hop}, Mode(mode));
+		QCOMPARE(path.pointAtPercent(0), wire.first());
+		QVERIFY(QLineF(path.pointAtPercent(1), wire.last()).length() < 0.01);
+		qreal farthest = 0, other_side = 0;
+		for (int i = 0 ; i <= 400 ; ++i) {
+			const QPointF offset = path.pointAtPercent(i / 400.0) - hop;
+			const qreal out = offset.x() * side.x() + offset.y() * side.y();
+			farthest = qMax(farthest, out);
+			other_side = qMin(other_side, out);
+		}
+		QVERIFY2(qAbs(farthest - WireHops::radius) < 0.05,
+				 qPrintable(QStringLiteral("arc height %1").arg(farthest)));
+		QVERIFY(other_side > -0.01);
 	}
 
 	void pathWithoutHopsIsThePlainWire()

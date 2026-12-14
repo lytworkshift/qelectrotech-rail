@@ -45,6 +45,7 @@
 #include <QApplication>
 #include <QMultiHash>
 #include <QtDebug>
+#include <algorithm>
 
 namespace {
 		//Bumped whenever a conductor changes shape, moves, or enters or
@@ -61,6 +62,7 @@ namespace {
 		//conductors that made every repaint 0.6 s slower.
 	struct HopCandidate {
 		const Conductor *conductor;
+		bool track;
 		QRectF rect;
 		QVector<QPointF> points;
 	};
@@ -283,12 +285,29 @@ void Conductor::generateTrackPath()
 	@return where a track leaving @p terminal is free to turn, in the
 	coordinates of this wire: track_lead along the angle of a terminal
 	with one, so the leg of a turnout runs on in its own direction; the
-	docking point of any other terminal
+	docking point of any other terminal. A lead would turn back on
+	itself when the next point of the wire, its nearest bend or the
+	other terminal, is less than two leads away: the wire then runs
+	straight from the terminal.
 */
 QPointF Conductor::trackLead(const Terminal *terminal) const
 {
-	const QPointF dock = terminal -> dockConductor();
-	return mapFromScene(dock + terminal -> angleDirection() * track_lead);
+	const QPointF scene_dock = terminal -> dockConductor();
+	const QPointF dock = mapFromScene(scene_dock);
+	const QPointF direction = terminal -> angleDirection();
+	if (direction.isNull())
+		return dock;
+
+	const QPointF start = mapFromScene(terminal1 -> dockConductor());
+	const QPointF end = mapFromScene(terminal2 -> dockConductor());
+	const QVector<QPointF> bends = m_track_bends.points(start, end);
+	const bool first = terminal == terminal1;
+	QPointF next = first ? end : start;
+	if (!bends.isEmpty())
+		next = first ? bends.first() : bends.last();
+	if (QLineF(dock, next).length() < 2 * track_lead)
+		return dock;
+	return mapFromScene(scene_dock + direction * track_lead);
 }
 
 /**
@@ -1097,6 +1116,7 @@ void Conductor::adjustHandlerPos()
 
 	if (m_corner_handlers.size() == cornerHandlerPoints().size())
 	{
+		m_corner_handle_gap = cornerHandleGap();
 		const QVector<QPointF> corner_points = mapToScene(cornerHandlerPoints());
 		for (int i = 0 ; i < corner_points.size() ; ++i)
 			m_corner_handlers.at(i)->setPos(corner_points.at(i));
@@ -1233,6 +1253,7 @@ void Conductor::addHandler()
 
 	if (m_corner_handlers.isEmpty() && scene() && showsCornerHandlers())
 	{
+		m_corner_handle_gap = cornerHandleGap();
 		m_corner_handlers = QetGraphicsHandlerItem::handlerForPoint(mapToScene(cornerHandlerPoints()), QETUtils::graphicsHandlerSize(this));
 
 		for(QetGraphicsHandlerItem *handler : m_corner_handlers)
@@ -1382,6 +1403,15 @@ void Conductor::trackHandlerReleaseEvent()
 	const QPointF end = mapFromScene(terminal2 -> dockConductor());
 	m_track_bends = m_track_bends.withoutStraightBends(
 				start, end, trackLead(terminal1), trackLead(terminal2));
+		//Every bend where it was, held from the same terminal or not:
+		//nothing changed, and no undo step is made
+	const QVector<QPointF> now = m_track_bends.points(start, end);
+	const QVector<QPointF> was = m_track_bends_before.points(start, end);
+	if (now.size() == was.size()
+		&& std::equal(now.begin(), now.end(), was.begin(),
+					  [](const QPointF &a, const QPointF &b) {
+						  return QLineF(a, b).length() < 1e-6; }))
+		m_track_bends = m_track_bends_before;
 	generateTrackPath();
 	calculateTextItemPosition();
 
@@ -1434,7 +1464,7 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 		//Whole pixels, and no more than the properties of a wire show
 	const qreal radius = WireCorners::radiusForHandle(
 				corners.at(m_moved_corner), mapFromScene(event -> scenePos()),
-				cornerHandleGap());
+				m_corner_handle_gap);
 	m_properties.m_corner_radius = ConductorProperties::validCornerRadius(
 				qRound(qMin(radius, ConductorProperties::maxCornerRadius())));
 	segmentsToPath();
@@ -1445,7 +1475,7 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 				wire, m_properties.m_corner_radius);
 	if (m_moved_corner < resized.size())
 		qghi -> setPos(mapToScene(WireCorners::handle(
-					resized.at(m_moved_corner), cornerHandleGap())));
+					resized.at(m_moved_corner), m_corner_handle_gap)));
 }
 
 /**
@@ -1650,6 +1680,11 @@ bool Conductor::fromXml(QDomElement &dom_element)
 		if (const auto edited = diagram()->project()->dataBase()->takeUnbuiltWireEdit(m_uuid))
 			pr = *edited;
 	setProperties(pr);
+		//A track runs through its bends. The path read above is that of a
+		//square wire, and stays when the properties already said track,
+		//as in a project whose new wires are tracks.
+	if (isTrack())
+		updatePath();
 	storeLayout();
 	storePath();
 	storeSequence();
@@ -3309,7 +3344,8 @@ bool Conductor::potentialTypeFormat(PotentialType *type) const
 	shape, moves, or enters or leaves a folio, so a repaint costs nothing.
 	A moved conductor still repaints the hops of the others: a crossing
 	lies inside the bounding rect of both conductors, which Qt repaints
-	when either moves.
+	when either moves. A track never hops: a conductor crossing a track
+	hops over it, whatever the mode.
 */
 QPainterPath Conductor::paintedPath() const
 {
@@ -3319,6 +3355,10 @@ QPainterPath Conductor::paintedPath() const
 	}
 	const WireHops::Mode mode = parent_diagram->project()->wireHops();
 	if (mode == WireHops::Mode::None) {
+		return path();
+	}
+		//A track never hops: the wires crossing it do
+	if (isTrack()) {
 		return path();
 	}
 	if (m_hops_generation == s_conductor_geometry_generation
@@ -3335,9 +3375,21 @@ QPainterPath Conductor::paintedPath() const
 		{
 			HopCandidate candidate;
 			candidate.conductor = conductor;
+			candidate.track = conductor->isTrack();
 			candidate.rect = conductor->mapRectToScene(conductor->path().boundingRect());
-			for (const QPointF &point : conductor->segmentsToPoints()) {
-				candidate.points.append(conductor->mapToScene(point));
+				//A wire with curved corners is crossed where its curves
+				//are drawn, not at the corners they cut
+			const QList<QPolygonF> drawn =
+					conductor->properties().m_corner_radius > 0
+					? conductor->path().toSubpathPolygons() : QList<QPolygonF>();
+			if (drawn.size() == 1 && drawn.first().size() > 1) {
+				for (const QPointF &point : drawn.first()) {
+					candidate.points.append(conductor->mapToScene(point));
+				}
+			} else {
+				for (const QPointF &point : conductor->segmentsToPoints()) {
+					candidate.points.append(conductor->mapToScene(point));
+				}
 			}
 			s_hop_candidates.append(candidate);
 		}
@@ -3349,36 +3401,47 @@ QPainterPath Conductor::paintedPath() const
 	m_hops_generation = s_conductor_geometry_generation;
 	m_hops_mode = int(mode);
 
-	const QList<QPointF> points = segmentsToPoints();
-	if (points.size() < 2) {
+	const QList<QPointF> segment_points = segmentsToPoints();
+	if (segment_points.size() < 2) {
 		return m_hops_path;
-	}
-	QVector<QPointF> wire;
-	for (const QPointF &point : points) {
-		wire.append(mapToScene(point));
 	}
 
 		//A conductor crossing this one has path bounds overlapping its own;
-		//adjusted by 1 because a straight conductor's bounds have no width
+		//adjusted by 1 because a straight conductor's bounds have no width.
+		//This conductor hops over every track it crosses, whatever the mode.
 	const QRectF rect = mapRectToScene(path().boundingRect()).adjusted(-1, -1, 1, 1);
 	QList<QVector<QPointF>> others;
+	QList<QVector<QPointF>> tracks;
 	for (const HopCandidate &candidate : std::as_const(s_hop_candidates))
 	{
 		if (candidate.conductor != this
 			&& rect.intersects(candidate.rect.adjusted(-1, -1, 1, 1))) {
-			others.append(candidate.points);
+			(candidate.track ? tracks : others).append(candidate.points);
 		}
 	}
 
-	const QList<QPointF> scene_hops = WireHops::crossings(wire, others, mode);
+	QVector<QPointF> wire;
+	for (const QPointF &point : segment_points) {
+		wire.append(mapToScene(point));
+	}
+
+	const QList<QPointF> scene_hops = WireHops::crossings(wire, others, mode,
+														  tracks);
 	if (!scene_hops.isEmpty())
 	{
 		QList<QPointF> hops;
 		for (const QPointF &hop : scene_hops) {
 			hops.append(mapFromScene(hop));
 		}
-		m_hops_path = WireHops::path(QVector<QPointF>(points.begin(), points.end()),
-									 hops, mode, m_properties.m_corner_radius);
+			//Crossing a track, the wire may hop on one of its own points
+			//in line (@see WireHops::crossings): drawn straight through
+			//them, so that hop is drawn
+		QVector<QPointF> points(segment_points.begin(), segment_points.end());
+		if (!tracks.isEmpty()) {
+			points = WireHops::straightened(points);
+		}
+		m_hops_path = WireHops::path(points, hops, mode,
+									 m_properties.m_corner_radius);
 	}
 	return m_hops_path;
 }
@@ -3418,11 +3481,15 @@ bool Conductor::bendMakesJunction(const Conductor *c, const QPointF &scene_point
 	@return the positions, in this conductor's coordinates, of the junction
 	dots this conductor draws: each of its bends that lies on another
 	conductor of the same potential, unless that conductor bends the same
-	way at the same point.
+	way at the same point. A track wire is a rail, not a connection: it
+	draws no junction dot and makes none on another wire.
 */
 QList<QPointF> Conductor::junctions() const
 {
 	QList<QPointF> junctions_list;
+	if (isTrack()) {
+		return(junctions_list);
+	}
 
 	QList<ConductorBend> bends_list = bends();
 	if (bends_list.isEmpty()) {
@@ -3463,7 +3530,8 @@ QList<QPointF> Conductor::junctions() const
 		bool is_junction = false;
 		for (Conductor *c : other_conductors)
 		{
-			if (bendMakesJunction(c, scene_point, current_bend_type))
+			if (!c -> isTrack()
+				&& bendMakesJunction(c, scene_point, current_bend_type))
 			{
 				is_junction = true;
 				break;

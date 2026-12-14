@@ -104,6 +104,31 @@ class tst_terminalangleeditor : public QObject
 			scene->slot_deselectAll();
 		}
 
+			//An angle that a turn or a flip takes below 0 stays an angle,
+			//and the undo gives it back
+		void turnAndFlipThroughNorthKeepTheAngle()
+		{
+			open(QStringLiteral("orientation=\"w\" angle=\"300\""));
+			PartTerminal *t = terminal();
+			QVERIFY(t);
+			QCOMPARE(t->angle(), 300.0);
+			t->setSelected(true);
+
+			ElementScene *scene = m_editor->elementScene();
+			scene->undoStack().push(new RotateElementsCommand(scene));
+			QCOMPARE(t->angle(), 30.0);
+			scene->undoStack().undo();
+			QCOMPARE(t->angle(), 300.0);
+			QCOMPARE(int(t->orientation()), int(Qet::West));
+			scene->slot_deselectAll();
+
+			t->setAngle(200);
+			t->flip(t->pos().y());
+			QCOMPARE(t->angle(), 340.0);
+			t->flip(t->pos().y());
+			QCOMPARE(t->angle(), 200.0);
+		}
+
 			//A terminal without an angle turns as it always did
 		void turningOneTerminalWithoutAngle()
 		{

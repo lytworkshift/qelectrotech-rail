@@ -204,7 +204,8 @@ class Createdxf
 		const QString &filepath,
 		const QPolygonF &poly,
 		const int &colorcode,
-		bool preScaled = false);
+		bool preScaled = false,
+		const QVector<qreal> &bulges = QVector<qreal>());
 
 		static int getcolorCode (
 				const long red,
