@@ -352,6 +352,9 @@ class Conductor : public QGraphicsObject
 		ConductorProperties m_properties_before;
 			/// The corner whose curve the user resizes, -1 when none
 		int m_moved_corner = -1;
+			///The gap the corner handles were placed with: the zoom may
+			///have changed since, and a drag keeps to where they stand
+		qreal m_corner_handle_gap = 0;
 
 	private:
 		void segmentsToPath();

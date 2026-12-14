@@ -32,6 +32,7 @@
 #include "wirehops.h"
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
+#include <QGraphicsView>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QUndoStack>
@@ -320,6 +321,23 @@ private slots:
 		QCOMPARE(m_wire->properties().m_corner_radius, first);
 		stack.undo();
 		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
+	}
+
+		//A curve handle placed at one zoom and grabbed at another keeps
+		//the radius until the mouse moves
+	void curveHandleSteadyAfterAZoom()
+	{
+		QGraphicsView view(m_diagram);
+		setShape(ConductorProperties::Routing::Orthogonal, 10);
+		m_wire->setSelected(true);
+		const QPointF from = scene(m_wire->cornerHandlerPoints().first());
+		view.scale(4, 4);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+		QVERIFY(drag(from, from));
+		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
+		QCOMPARE(stack.count(), steps);
 	}
 
 		//A track leaves a terminal with an angle along that angle, then

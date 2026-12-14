@@ -1115,6 +1115,7 @@ void Conductor::adjustHandlerPos()
 
 	if (m_corner_handlers.size() == cornerHandlerPoints().size())
 	{
+		m_corner_handle_gap = cornerHandleGap();
 		const QVector<QPointF> corner_points = mapToScene(cornerHandlerPoints());
 		for (int i = 0 ; i < corner_points.size() ; ++i)
 			m_corner_handlers.at(i)->setPos(corner_points.at(i));
@@ -1251,6 +1252,7 @@ void Conductor::addHandler()
 
 	if (m_corner_handlers.isEmpty() && scene() && showsCornerHandlers())
 	{
+		m_corner_handle_gap = cornerHandleGap();
 		m_corner_handlers = QetGraphicsHandlerItem::handlerForPoint(mapToScene(cornerHandlerPoints()), QETUtils::graphicsHandlerSize(this));
 
 		for(QetGraphicsHandlerItem *handler : m_corner_handlers)
@@ -1452,7 +1454,7 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 		//Whole pixels, and no more than the properties of a wire show
 	const qreal radius = WireCorners::radiusForHandle(
 				corners.at(m_moved_corner), mapFromScene(event -> scenePos()),
-				cornerHandleGap());
+				m_corner_handle_gap);
 	m_properties.m_corner_radius = ConductorProperties::validCornerRadius(
 				qRound(qMin(radius, ConductorProperties::maxCornerRadius())));
 	segmentsToPath();
@@ -1463,7 +1465,7 @@ void Conductor::cornerHandlerMoveEvent(QetGraphicsHandlerItem *qghi,
 				wire, m_properties.m_corner_radius);
 	if (m_moved_corner < resized.size())
 		qghi -> setPos(mapToScene(WireCorners::handle(
-					resized.at(m_moved_corner), cornerHandleGap())));
+					resized.at(m_moved_corner), m_corner_handle_gap)));
 }
 
 /**
