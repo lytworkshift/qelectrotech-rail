@@ -87,8 +87,11 @@ class tst_trackwires : public QObject
 	}
 
 		// Runs --export-dxf on @p in, returns the number of polyline
-		// points on the wires layer of all the folios (-1 on failure)
-	int wireVertices(const QString &in)
+		// points on the wires layer of all the folios (-1 on failure),
+		// and their bulges, if any, in @p bulges; each point and its
+		// bulge (0 for none) in @p points
+	int wireVertices(const QString &in, QList<double> *bulges = nullptr,
+					 QList<QPair<QPointF, double>> *points = nullptr)
 	{
 		const QString out = m_dir.filePath(QStringLiteral("dxf%1").arg(m_run++));
 		QDir().mkpath(out);
@@ -108,9 +111,28 @@ class tst_trackwires : public QObject
 				return -1;
 			const QStringList values = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
 			for (int i = 0 ; i + 3 < values.size() ; ++i)
-				if (values.at(i).trimmed() == QLatin1String("VERTEX")
-					&& values.at(i + 2).trimmed() == QLatin1String("QET_WIRES"))
-					++vertices;
+			{
+				if (values.at(i).trimmed() != QLatin1String("VERTEX")
+					|| values.at(i + 2).trimmed() != QLatin1String("QET_WIRES"))
+					continue;
+				++vertices;
+					// The codes of this vertex, up to the next entity
+				QPointF point;
+				double bulge = 0;
+				for (int j = i + 3 ; j + 1 < values.size()
+					 && values.at(j).trimmed() != QLatin1String("0") ; j += 2)
+				{
+					const QString code = values.at(j).trimmed();
+					const double value = values.at(j + 1).trimmed().toDouble();
+					if (code == QLatin1String("10")) point.setX(value);
+					else if (code == QLatin1String("20")) point.setY(value);
+					else if (code == QLatin1String("42")) {
+						bulge = value;
+						if (bulges) bulges->append(value);
+					}
+				}
+				if (points) points->append({point, bulge});
+			}
 		}
 		return files.isEmpty() ? -1 : vertices;
 	}
@@ -473,19 +495,53 @@ private slots:
 		QCOMPARE(wire.elementsByTagName(QStringLiteral("segment")).count(), 0);
 	}
 
-		/// DXF has the curve of a curved corner, not a square corner
+		/// DXF has the curve of a curved corner as an arc, not a square
+		/// corner
 	void curvedCornerInDxf()
 	{
 		const QString square = withTrack(QStringLiteral("0"));
 		const QString curved = withTrack(QStringLiteral("8"));
 		QVERIFY(!square.isEmpty() && !curved.isEmpty());
-		const int square_vertices = wireVertices(square);
-		const int curved_vertices = wireVertices(curved);
+		QList<double> square_bulges, curved_bulges;
+		const int square_vertices = wireVertices(square, &square_bulges);
+		const int curved_vertices = wireVertices(curved, &curved_bulges);
 		QVERIFY2(square_vertices > 0, "--export-dxf failed");
-			// The bend becomes a curve made of several short parts
-		QVERIFY2(curved_vertices > square_vertices + 2,
+		QVERIFY(square_bulges.isEmpty());
+			// The bend becomes the start and the end of one arc
+		QVERIFY2(curved_vertices == square_vertices + 1,
 				 qPrintable(QStringLiteral("%1 points square, %2 curved")
 							.arg(square_vertices).arg(curved_vertices)));
+		QCOMPARE(curved_bulges.size(), 1);
+		QVERIFY(qAbs(curved_bulges.first()) > 0.01
+				&& qAbs(curved_bulges.first()) < 1);
+	}
+
+		/// The bulge of an arc turns the way the wire does: a square
+		/// corner turning clockwise on the folio is a quarter circle
+		/// turning clockwise in DXF, whose y axis points up
+	void dxfArcTurnsWithTheWire()
+	{
+		const QString curved = withTrack(QStringLiteral("8"));
+		QList<QPair<QPointF, double>> points;
+		QVERIFY(wireVertices(curved, nullptr, &points) > 0);
+		int arc = -1;
+		for (int i = 0 ; i < points.size() ; ++i)
+			if (points.at(i).second != 0) arc = i;
+		QVERIFY(arc > 0 && arc + 2 < points.size());
+			// The straight parts before and after the arc, in DXF
+		const QPointF before = points.at(arc).first - points.at(arc - 1).first;
+		const QPointF after = points.at(arc + 2).first - points.at(arc + 1).first;
+		const double cross = before.x() * after.y() - before.y() * after.x();
+		const double bulge = points.at(arc).second;
+			// Positive bulge: anticlockwise, a left turn with y up
+		QVERIFY2((cross > 0) == (bulge > 0),
+				 qPrintable(QStringLiteral("turn %1, bulge %2").arg(cross).arg(bulge)));
+			// The arc turns as much as the straight parts do
+		const double turn = qAcos(qBound(-1.0, (before.x() * after.x() + before.y() * after.y())
+										 / (qHypot(before.x(), before.y())
+											* qHypot(after.x(), after.y())), 1.0));
+		QVERIFY2(qAbs(qAbs(bulge) - qTan(turn / 4)) < 1e-3,
+				 qPrintable(QStringLiteral("turn %1, bulge %2").arg(turn).arg(bulge)));
 	}
 };
 

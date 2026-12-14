@@ -46,6 +46,7 @@
 
 #include <QFontMetricsF>
 #include <QGraphicsSimpleTextItem>
+#include <QHash>
 #include <QScopeGuard>
 #include <QSet>
 #include <QtMath>
@@ -806,17 +807,43 @@ void DxfExport::write(Diagram *diagram, int width, int height,
 			//The wire's own colour, as on the folio (a two-colour wire gets
 			//its main one). Black comes out as BYLAYER, see Createdxf.
 		const ConductorProperties wire_properties = cond -> properties();
-			//Curved corners are written as the curve drawn on the folio,
-			//flattened into short straight parts
+			//Each curved corner is written as the arc drawn on the folio:
+			//a vertex where it starts, with its bulge, and one where it
+			//ends. The y axis of DXF points up, so a corner turning
+			//clockwise on the folio turns anticlockwise there.
+		QVector<qreal> bulges;
 		if (wire_properties.m_corner_radius > 0 && poly.size() > 2) {
-			const QList<QPolygonF> curve = WireCorners::path(
-						QVector<QPointF>(poly.begin(), poly.end()),
-						wire_properties.m_corner_radius).toSubpathPolygons();
-			if (!curve.isEmpty() && curve.first().size() > 1) {
-				poly = curve.first();
+			const QVector<QPointF> wire = WireCorners::simplified(
+						QVector<QPointF>(poly.begin(), poly.end()));
+			QHash<int, WireCorners::Corner> corners;
+			for (const auto &corner : WireCorners::corners(
+					 wire, wire_properties.m_corner_radius)) {
+				if (corner.radius > 0)
+					corners.insert(corner.index, corner);
+			}
+			if (!corners.isEmpty()) {
+				poly.clear();
+				for (int i = 0 ; i < wire.size() ; ++i)
+				{
+					if (!corners.contains(i)) {
+						poly << wire.at(i);
+						bulges << 0;
+						continue;
+					}
+					const WireCorners::Corner corner = corners.value(i);
+					const QPointF before = corner.point - corner.in;
+					const QPointF after = corner.out - corner.point;
+					const qreal turn = M_PI - corner.angle;
+					const qreal sign = before.x() * after.y()
+							- before.y() * after.x() > 0 ? -1 : 1;
+					poly << corner.in << corner.out;
+					bulges << sign * qTan(turn / 4) << 0;
+				}
 			}
 		}
-		Createdxf::drawPolyline(file_path, poly, Createdxf::dxfColor(wire_properties.color));
+		Createdxf::drawPolyline(file_path, poly,
+								Createdxf::dxfColor(wire_properties.color),
+								false, bulges);
 		//Draw conductor text item
 		Createdxf::layer = dxfLayerForKind(DrawingLayers::FixedKind::WireNumbers, Layer::WireNumbers);
 		const QColor wn_color = layerColorForKind(DrawingLayers::FixedKind::WireNumbers);
