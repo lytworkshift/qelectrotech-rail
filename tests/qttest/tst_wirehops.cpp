@@ -243,10 +243,20 @@ private slots:
 		const auto horizontal = line({0, 0}, {100, 0});
 		const QVector<QPointF> jointed{{50, -40}, {50, 0}, {50, 40}};
 		QCOMPARE(WireHops::crossings(jointed, {}, Mode::Horizontal, {horizontal}),
-				 QList<QPointF>());
-		QCOMPARE(WireHops::crossings(WireHops::straightened(jointed), {},
-									 Mode::Horizontal, {horizontal}),
 				 (QList<QPointF>{{50, 0}}));
+			//Over a square wire, a crossing on a point in line still does
+			//not hop, with or without a track elsewhere
+		const QVector<QPointF> flat{{0, 0}, {50, 0}, {100, 0}};
+		const auto upright = line({50, -40}, {50, 40});
+		const auto far_track = line({0, 100}, {100, 140});
+		QCOMPARE(WireHops::crossings(flat, {upright}, Mode::Horizontal), QList<QPointF>());
+		QCOMPARE(WireHops::crossings(flat, {upright}, Mode::Horizontal, {far_track}),
+				 QList<QPointF>());
+			//Hops over wires and tracks together, in the order of the wire
+		const QVector<QPointF> long_wire{{0, 0}, {50, 0}, {200, 0}};
+		QCOMPARE(WireHops::crossings(long_wire, {line({150, -40}, {150, 40})},
+									 Mode::Horizontal, {line({50, -40}, {50, 40})}),
+				 (QList<QPointF>{{50, 0}, {150, 0}}));
 
 		const auto vertical = line({50, -40}, {50, 40});
 		const QVector<QPointF> through{{0, -20}, {50, 0}, {100, 20}};

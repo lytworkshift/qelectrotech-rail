@@ -183,6 +183,121 @@ WireHops::Mode WireHops::fromString(const QString &string)
 	return Mode::None;
 }
 
+namespace {
+		//The crossings of WireHops::crossings(), on the points of
+		//@a wire as they are
+	QList<QPointF> crossingsOf(const QVector<QPointF> &wire,
+							   const QList<QVector<QPointF>> &others,
+							   const QList<QVector<QPointF>> &under,
+							   bool horizontal)
+	{
+		QList<QPointF> hops;
+		for (int i = 0 ; i < wire.size() - 1 ; ++i)
+		{
+			const QPointF a = wire.at(i);
+			const QPointF b = wire.at(i + 1);
+			const bool along = horizontal ? isHorizontal(a, b) : isVertical(a, b);
+			const bool slanted = isSlanted(a, b);
+
+			QList<QPointF> on_segment;
+			for (const auto &other : under)
+			{
+				for (int j = 0 ; j < other.size() - 1 ; ++j)
+				{
+					const QPointF c = other.at(j);
+					const QPointF d = other.at(j + 1);
+						//A track bending on this segment and going on to its
+						//other side crosses it at the bend
+					if (j > 0)
+					{
+						const QPointF p = other.at(j - 1);
+						const QLineF line(a, b);
+						const auto side = [&line](const QPointF &q) {
+							const QPointF r = q - line.p1();
+							return (line.dx() * r.y() - line.dy() * r.x())
+									/ qMax(line.length(), tolerance);
+						};
+						if (side(p) * side(d) < 0
+							&& qAbs(side(p)) >= tolerance && qAbs(side(d)) >= tolerance
+							&& qAbs(side(c)) < tolerance
+							&& !shallow(a, b, p, c) && !shallow(a, b, c, d)
+							&& insideSegment(c, a, b, radius)) {
+							on_segment.append(c);
+							continue;
+						}
+					}
+					QPointF crossing;
+					if (QLineF(a, b).length() >= tolerance
+						&& QLineF(c, d).length() >= tolerance
+						&& !shallow(a, b, c, d)
+						&& QLineF(a, b).intersects(QLineF(c, d), &crossing)
+							== QLineF::BoundedIntersection
+						&& insideSegment(crossing, a, b, radius)
+						&& insideSegment(crossing, c, d, tolerance)) {
+						on_segment.append(crossing);
+					}
+				}
+			}
+
+				//Segments across the mode hop over tracks only
+			static const QList<QVector<QPointF>> none;
+			for (const auto &other : along || slanted ? others : none)
+			{
+				for (int j = 0 ; j < other.size() - 1 ; ++j)
+				{
+					const QPointF c = other.at(j);
+					const QPointF d = other.at(j + 1);
+					const bool square = along && (horizontal ? isVertical(c, d)
+															 : isHorizontal(c, d));
+					if (!square)
+					{
+							//A slanted segment on either side (track wires)
+						if (!(slanted || isSlanted(c, d))
+							|| shallow(a, b, c, d)
+							|| !hopsOver(a, b, c, d, horizontal)) {
+							continue;
+						}
+						QPointF crossing;
+						if (QLineF(a, b).intersects(QLineF(c, d), &crossing)
+								!= QLineF::BoundedIntersection
+							|| !insideSegment(crossing, a, b, radius)
+							|| !insideSegment(crossing, c, d, tolerance)) {
+							continue;
+						}
+						on_segment.append(crossing);
+						continue;
+					}
+
+					const QPointF crossing = horizontal ? QPointF(c.x(), a.y())
+														: QPointF(a.x(), c.y());
+					const bool inside_wire = horizontal
+							? strictlyBetween(crossing.x(), a.x(), b.x(), radius)
+							: strictlyBetween(crossing.y(), a.y(), b.y(), radius);
+					const bool inside_other = horizontal
+							? strictlyBetween(crossing.y(), c.y(), d.y(), tolerance)
+							: strictlyBetween(crossing.x(), c.x(), d.x(), tolerance);
+					if (inside_wire && inside_other) {
+						on_segment.append(crossing);
+					}
+				}
+			}
+
+			std::sort(on_segment.begin(), on_segment.end(), [&a](const QPointF &p, const QPointF &q) {
+				return QLineF(a, p).length() < QLineF(a, q).length();
+			});
+			for (const QPointF &crossing : std::as_const(on_segment))
+			{
+				if (!hops.isEmpty()
+					&& QLineF(hops.last(), crossing).length() < 2 * radius + tolerance) {
+					continue;
+				}
+				hops.append(crossing);
+			}
+		}
+		return hops;
+	}
+}
+
 /**
 	@brief WireHops::crossings
 	@param wire : the points of the wire, in scene coordinates
@@ -201,120 +316,53 @@ WireHops::Mode WireHops::fromString(const QString &string)
 	does not hop. Of two crossings closer than one arc width, only the
 	first hops.
 */
+
 QList<QPointF> WireHops::crossings(const QVector<QPointF> &wire,
 								   const QList<QVector<QPointF>> &others,
 								   Mode mode,
 								   const QList<QVector<QPointF>> &under)
 {
-	QList<QPointF> hops;
 	if (mode == Mode::None || wire.size() < 2) {
+		return {};
+	}
+	const bool horizontal = mode == Mode::Horizontal;
+	const QList<QPointF> hops = crossingsOf(wire, others, {}, horizontal);
+	if (under.isEmpty()) {
 		return hops;
 	}
 
-	const bool horizontal = mode == Mode::Horizontal;
-	for (int i = 0 ; i < wire.size() - 1 ; ++i)
+		//Over a track, the wire runs straight through its own points in
+		//line, so a crossing on one of them hops too; over other wires it
+		//hops as it always has. Both in the order of the wire, a hop's
+		//width apart.
+	const QVector<QPointF> straight = straightened(wire);
+	QList<QPointF> all = hops + crossingsOf(straight, {}, under, horizontal);
+	const auto along = [&straight](const QPointF &point) {
+		qreal length = 0;
+		for (int i = 0 ; i < straight.size() - 1 ; ++i)
+		{
+			const QLineF segment(straight.at(i), straight.at(i + 1));
+			if (insideSegment(point, segment.p1(), segment.p2(), 0)
+				|| QLineF(segment.p1(), point).length() < tolerance) {
+				return length + QLineF(segment.p1(), point).length();
+			}
+			length += segment.length();
+		}
+		return length;
+	};
+	std::stable_sort(all.begin(), all.end(), [&along](const QPointF &p, const QPointF &q) {
+		return along(p) < along(q);
+	});
+	QList<QPointF> spaced;
+	for (const QPointF &crossing : std::as_const(all))
 	{
-		const QPointF a = wire.at(i);
-		const QPointF b = wire.at(i + 1);
-		const bool along = horizontal ? isHorizontal(a, b) : isVertical(a, b);
-		const bool slanted = isSlanted(a, b);
-
-		QList<QPointF> on_segment;
-		for (const auto &other : under)
-		{
-			for (int j = 0 ; j < other.size() - 1 ; ++j)
-			{
-				const QPointF c = other.at(j);
-				const QPointF d = other.at(j + 1);
-					//A track bending on this segment and going on to its
-					//other side crosses it at the bend
-				if (j > 0)
-				{
-					const QPointF p = other.at(j - 1);
-					const QLineF line(a, b);
-					const auto side = [&line](const QPointF &q) {
-						const QPointF r = q - line.p1();
-						return (line.dx() * r.y() - line.dy() * r.x())
-								/ qMax(line.length(), tolerance);
-					};
-					if (side(p) * side(d) < 0
-						&& qAbs(side(p)) >= tolerance && qAbs(side(d)) >= tolerance
-						&& qAbs(side(c)) < tolerance
-						&& !shallow(a, b, p, c) && !shallow(a, b, c, d)
-						&& insideSegment(c, a, b, radius)) {
-						on_segment.append(c);
-						continue;
-					}
-				}
-				QPointF crossing;
-				if (QLineF(a, b).length() >= tolerance
-					&& QLineF(c, d).length() >= tolerance
-					&& !shallow(a, b, c, d)
-					&& QLineF(a, b).intersects(QLineF(c, d), &crossing)
-						== QLineF::BoundedIntersection
-					&& insideSegment(crossing, a, b, radius)
-					&& insideSegment(crossing, c, d, tolerance)) {
-					on_segment.append(crossing);
-				}
-			}
+		if (!spaced.isEmpty()
+			&& QLineF(spaced.last(), crossing).length() < 2 * radius + tolerance) {
+			continue;
 		}
-
-			//Segments across the mode hop over tracks only
-		static const QList<QVector<QPointF>> none;
-		for (const auto &other : along || slanted ? others : none)
-		{
-			for (int j = 0 ; j < other.size() - 1 ; ++j)
-			{
-				const QPointF c = other.at(j);
-				const QPointF d = other.at(j + 1);
-				const bool square = along && (horizontal ? isVertical(c, d)
-														 : isHorizontal(c, d));
-				if (!square)
-				{
-						//A slanted segment on either side (track wires)
-					if (!(slanted || isSlanted(c, d))
-						|| shallow(a, b, c, d)
-						|| !hopsOver(a, b, c, d, horizontal)) {
-						continue;
-					}
-					QPointF crossing;
-					if (QLineF(a, b).intersects(QLineF(c, d), &crossing)
-							!= QLineF::BoundedIntersection
-						|| !insideSegment(crossing, a, b, radius)
-						|| !insideSegment(crossing, c, d, tolerance)) {
-						continue;
-					}
-					on_segment.append(crossing);
-					continue;
-				}
-
-				const QPointF crossing = horizontal ? QPointF(c.x(), a.y())
-													: QPointF(a.x(), c.y());
-				const bool inside_wire = horizontal
-						? strictlyBetween(crossing.x(), a.x(), b.x(), radius)
-						: strictlyBetween(crossing.y(), a.y(), b.y(), radius);
-				const bool inside_other = horizontal
-						? strictlyBetween(crossing.y(), c.y(), d.y(), tolerance)
-						: strictlyBetween(crossing.x(), c.x(), d.x(), tolerance);
-				if (inside_wire && inside_other) {
-					on_segment.append(crossing);
-				}
-			}
-		}
-
-		std::sort(on_segment.begin(), on_segment.end(), [&a](const QPointF &p, const QPointF &q) {
-			return QLineF(a, p).length() < QLineF(a, q).length();
-		});
-		for (const QPointF &crossing : std::as_const(on_segment))
-		{
-			if (!hops.isEmpty()
-				&& QLineF(hops.last(), crossing).length() < 2 * radius + tolerance) {
-				continue;
-			}
-			hops.append(crossing);
-		}
+		spaced.append(crossing);
 	}
-	return hops;
+	return spaced;
 }
 
 /**
