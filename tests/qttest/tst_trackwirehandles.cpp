@@ -459,6 +459,52 @@ private slots:
 				 qPrintable(QString::number(hopped.right())));
 	}
 
+		//A wire crossing the curve of a track hops where the curve is
+		//drawn, not at the corner the curve cuts
+	void hopOnTheCurveOfATrack()
+	{
+		setShape(ConductorProperties::Routing::Track, 40);
+		m_wire->setSelected(true);
+			//An L: up from (100, 280), then right to (400, 80)
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(100, 80)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		m_wire->setSelected(false);
+
+			//Where the curve of the track crosses x = 110
+		const QPainterPath curve = m_wire->mapToScene(m_wire->path());
+		qreal curve_y = 0, nearest = -1;
+		for (int i = 0 ; i <= 2000 ; ++i) {
+			const QPointF point = curve.pointAtPercent(i / 2000.0);
+			if (point.y() < 200
+				&& (nearest < 0 || qAbs(point.x() - 110) < nearest)) {
+				nearest = qAbs(point.x() - 110);
+				curve_y = point.y();
+			}
+		}
+		QVERIFY2(curve_y > 85, qPrintable(QString::number(curve_y)));
+
+		Element *above = symbol(m_diagram, {110, 0});
+		Element *below = symbol(m_diagram, {110, 400});
+		QVERIFY(above && below);
+		auto *cable = new Conductor(bottom(above), top(below));
+		m_diagram->addItem(cable);
+		m_project->setWireHops(WireHops::Mode::Horizontal);
+
+			//The hop bulges right of the cable: find its top
+		const QPainterPath hopped = cable->mapToScene(cable->paintedPath());
+		QPointF top_of_hop(0, 0);
+		for (int i = 0 ; i <= 4000 ; ++i) {
+			const QPointF point = hopped.pointAtPercent(i / 4000.0);
+			if (point.x() > top_of_hop.x())
+				top_of_hop = point;
+		}
+		QVERIFY2(top_of_hop.x() > 110 + WireHops::radius - 0.05,
+				 qPrintable(QString::number(top_of_hop.x())));
+		QVERIFY2(qAbs(top_of_hop.y() - curve_y) < 1,
+				 qPrintable(QStringLiteral("hop at %1, curve at %2")
+							.arg(top_of_hop.y()).arg(curve_y)));
+	}
+
 		//A track draws no junction dot and makes none on another wire
 		//of the same potential
 	void trackMakesNoJunctionDot()

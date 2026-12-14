@@ -3365,8 +3365,19 @@ QPainterPath Conductor::paintedPath() const
 			candidate.conductor = conductor;
 			candidate.track = conductor->isTrack();
 			candidate.rect = conductor->mapRectToScene(conductor->path().boundingRect());
-			for (const QPointF &point : conductor->segmentsToPoints()) {
-				candidate.points.append(conductor->mapToScene(point));
+				//A wire with curved corners is crossed where its curves
+				//are drawn, not at the corners they cut
+			const QList<QPolygonF> drawn =
+					conductor->properties().m_corner_radius > 0
+					? conductor->path().toSubpathPolygons() : QList<QPolygonF>();
+			if (drawn.size() == 1 && drawn.first().size() > 1) {
+				for (const QPointF &point : drawn.first()) {
+					candidate.points.append(conductor->mapToScene(point));
+				}
+			} else {
+				for (const QPointF &point : conductor->segmentsToPoints()) {
+					candidate.points.append(conductor->mapToScene(point));
+				}
 			}
 			s_hop_candidates.append(candidate);
 		}
