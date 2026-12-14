@@ -323,6 +323,31 @@ private slots:
 		QCOMPARE(m_wire->properties().m_corner_radius, 10.0);
 	}
 
+		//A click on a handle that makes no change makes no undo step, even
+		//after a symbol moved so that a bend is nearer the other terminal
+	void clickWithoutMoveMakesNoStep()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setSelected(true);
+		QVERIFY(drag(scene(m_wire->handlerPoints().first()), QPointF(150, 250)));
+		QCOMPARE(m_wire->trackBends().count(), 1);
+		QCOMPARE(m_wire->trackBends().bends().first().terminal, 1);
+
+		Element *far = m_wire->terminal2->parentElement();
+		far->setPos(far->pos() + QPointF(-220, 160));
+		m_wire->terminal2->updateConductor();
+		const QPointF bend = scene(m_wire->handlerPoints().first());
+		QVERIFY(QLineF(bend, QPointF(150, 250)).length() < 1e-6);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		const int steps = stack.count();
+		const QVector<QPointF> handles = m_wire->handlerPoints();
+		for (const QPointF &handle : handles)
+			QVERIFY(drag(scene(handle), scene(handle)));
+		QCOMPARE(stack.count(), steps);
+		QCOMPARE(m_wire->trackBends().count(), 1);
+	}
+
 		//A curve handle placed at one zoom and grabbed at another keeps
 		//the radius until the mouse moves
 	void curveHandleSteadyAfterAZoom()

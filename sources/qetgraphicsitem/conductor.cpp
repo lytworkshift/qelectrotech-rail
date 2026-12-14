@@ -45,6 +45,7 @@
 #include <QApplication>
 #include <QMultiHash>
 #include <QtDebug>
+#include <algorithm>
 
 namespace {
 		//Bumped whenever a conductor changes shape, moves, or enters or
@@ -1402,6 +1403,15 @@ void Conductor::trackHandlerReleaseEvent()
 	const QPointF end = mapFromScene(terminal2 -> dockConductor());
 	m_track_bends = m_track_bends.withoutStraightBends(
 				start, end, trackLead(terminal1), trackLead(terminal2));
+		//Every bend where it was, held from the same terminal or not:
+		//nothing changed, and no undo step is made
+	const QVector<QPointF> now = m_track_bends.points(start, end);
+	const QVector<QPointF> was = m_track_bends_before.points(start, end);
+	if (now.size() == was.size()
+		&& std::equal(now.begin(), now.end(), was.begin(),
+					  [](const QPointF &a, const QPointF &b) {
+						  return QLineF(a, b).length() < 1e-6; }))
+		m_track_bends = m_track_bends_before;
 	generateTrackPath();
 	calculateTextItemPosition();
 
