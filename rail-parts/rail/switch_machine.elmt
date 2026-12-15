@@ -1,0 +1,14 @@
+<definition version="0.90" type="element" link_type="simple" width="60" height="40" hotspot_x="30" hotspot_y="20">
+    <uuid uuid="{af93f917-5d84-5fb9-88e7-c8a183306e6b}"/>
+    <names>
+        <name lang="en">Switch machine (M)</name>
+    </names>
+    <informations>Yellow M box; terminal P goes to the switch points, 1 to the cable. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <polygon x1="-11.0" y1="-10.0" x2="11.0" y2="-10.0" x3="11.0" y3="10.0" x4="-11.0" y4="10.0" style="line-style:normal;line-weight:normal;filling:yellow;color:black" antialias="true"/>
+        <text text="M" x="-5.0" y="4.5" rotation="0.0" font="DejaVu Sans,9.0,-1,5,75,0,0,0,0,0,Bold" color="#000000"/>
+        <terminal uuid="{5eeaef61-c2ac-517c-af20-c70e046f1e67}" name="P" x="0.0" y="-10.0" orientation="n" type="Generic"/>
+        <terminal uuid="{cb8e2e42-2900-5d0e-b150-9e41526e1bd0}" name="1" x="0.0" y="10.0" orientation="s" type="Generic"/>
+        <dynamic_text x="13.0" y="-10.0" z="10" text_width="-1" Halignment="AlignLeft" Valignment="AlignTop" frame="false" rotation="0" keep_visual_rotation="false" text_from="ElementInfo" uuid="{0ffc2d5e-03d4-5ced-b1ea-3db029ce0ff1}" font="DejaVu Sans,7,-1,5,50,0,0,0,0,0,Regular"><text></text><info_name>label</info_name></dynamic_text>
+    </description>
+</definition>

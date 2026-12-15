@@ -1,0 +1,14 @@
+<definition version="0.90" type="element" link_type="simple" width="40" height="40" hotspot_x="20" hotspot_y="20">
+    <uuid uuid="{99051887-3a8c-53f4-9e55-c98257b33ffa}"/>
+    <names>
+        <name lang="en">Track node (wire tie point)</name>
+    </names>
+    <informations>Tiny tie point so track wires can start/end anywhere on a track. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <ellipse x="-1.5" y="-1.5" width="3.0" height="3.0" style="line-style:normal;line-weight:normal;filling:HTMLGrayDimGray;color:HTMLGrayDimGray" antialias="true"/>
+        <terminal uuid="{a639473e-e1df-543f-910c-2ae7184f56d2}" name="W" x="0.0" y="0.0" orientation="w" type="Generic"/>
+        <terminal uuid="{e6fd1c8e-8328-5ee4-b542-a79c00ab7f66}" name="E" x="0.0" y="0.0" orientation="e" type="Generic"/>
+        <terminal uuid="{fbf59af0-ae43-5a7a-85bc-8eb04cae258d}" name="N" x="0.0" y="0.0" orientation="n" type="Generic"/>
+        <terminal uuid="{5b1da2d8-3ada-5ece-b90e-738970d3a735}" name="S" x="0.0" y="0.0" orientation="s" type="Generic"/>
+    </description>
+</definition>

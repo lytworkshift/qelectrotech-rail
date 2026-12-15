@@ -1,0 +1,16 @@
+<definition version="0.90" type="element" link_type="simple" width="80" height="60" hotspot_x="40" hotspot_y="30">
+    <uuid uuid="{c5b8cf8e-7e3d-520b-9172-9747c2096796}"/>
+    <names>
+        <name lang="en">Diamond crossing (30 deg)</name>
+    </names>
+    <informations>Two tracks crossing at grade. A-B straight, C-D the 30 deg track. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <line x1="-30.0" y1="0.0" x2="30.0" y2="0.0" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:normal;line-weight:hight;filling:none;color:HTMLGrayDimGray" antialias="true"/>
+        <line x1="-26.0" y1="15.0" x2="26.0" y2="-15.0" end1="none" end2="none" length1="1.5" length2="1.5" style="line-style:normal;line-weight:hight;filling:none;color:HTMLGrayDimGray" antialias="true"/>
+        <polygon x1="0.0" y1="-6.0" x2="6.0" y2="0.0" x3="0.0" y3="6.0" x4="-6.0" y4="0.0" style="line-style:normal;line-weight:normal;filling:white;color:black" antialias="true"/>
+        <terminal uuid="{99ea077d-9479-5cc0-acef-0d2136b3d9b1}" name="A" x="-30.0" y="0.0" orientation="w" type="Generic"/>
+        <terminal uuid="{dcb48713-3723-5b8f-9c0e-8acff153a77b}" name="B" x="30.0" y="0.0" orientation="e" type="Generic"/>
+        <terminal uuid="{64ed193a-f333-5925-acf9-b7cadd2366df}" name="C" x="-26.0" y="15.0" orientation="w" type="Generic"/>
+        <terminal uuid="{6698274e-e5e7-5713-bff7-38bb972bb836}" name="D" x="26.0" y="-15.0" orientation="e" type="Generic"/>
+    </description>
+</definition>

@@ -1,0 +1,13 @@
+<definition version="0.90" type="element" link_type="simple" width="80" height="70" hotspot_x="40" hotspot_y="40">
+    <uuid uuid="{9b41e0f3-3298-5a2a-a4ea-b416116d5106}"/>
+    <names>
+        <name lang="en">Bungalow / equipment house</name>
+    </names>
+    <informations>Signal bungalow. Cable terminal on the bottom. Generic QET rail parts library; same terms as the QElectroTech elements collection (ELEMENTS.LICENSE).</informations>
+    <description>
+        <polygon x1="-22.0" y1="-3.0" x2="0.0" y2="-22.0" x3="22.0" y3="-3.0" style="line-style:normal;line-weight:hight;filling:white;color:gray" antialias="true"/>
+        <polygon x1="-18.0" y1="-3.0" x2="18.0" y2="-3.0" x3="18.0" y3="20.0" x4="-18.0" y4="20.0" style="line-style:normal;line-weight:hight;filling:white;color:gray" antialias="true"/>
+        <terminal uuid="{dfe9302e-b1f8-5c0a-8b02-0b8e54b21058}" name="1" x="0.0" y="20.0" orientation="s" type="Generic"/>
+        <dynamic_text x="-18.0" y="22.0" z="10" text_width="-1" Halignment="AlignLeft" Valignment="AlignTop" frame="false" rotation="0" keep_visual_rotation="false" text_from="ElementInfo" uuid="{3475c421-3be0-5574-803f-e037ba5865be}" font="DejaVu Sans,7,-1,5,50,0,0,0,0,0,Regular"><text></text><info_name>label</info_name></dynamic_text>
+    </description>
+</definition>
