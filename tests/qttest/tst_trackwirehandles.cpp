@@ -354,6 +354,17 @@ private slots:
 		QCOMPARE(m_wire->trackBends().count(), 1);
 	}
 
+		//A terminal at an angle knows the dock it saved, though that is
+		//written with six digits: it is not taken for a moved terminal
+	void angledTerminalKnowsItsSavedDock()
+	{
+		Terminal *leg = angledLeg(m_diagram, {100, 100});
+		QVERIFY(leg);
+		QDomDocument document;
+		QDomElement saved = leg->toXml(document);
+		QVERIFY(leg->fromXml(saved));
+	}
+
 		//A curve handle placed at one zoom and grabbed at another keeps
 		//the radius until the mouse moves
 	void curveHandleSteadyAfterAZoom()

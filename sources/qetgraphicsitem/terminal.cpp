@@ -993,9 +993,16 @@ bool Terminal::valideXml(QDomElement &terminal)
 */
 bool Terminal::fromXml(QDomElement &terminal)
 {
+		//The dock of a terminal with an angle is seldom a round number,
+		//and toXml() writes six digits of it: compare with what it writes
+	const auto saved = [this](qreal value) {
+		return d->m_angle >= 0 ? QString("%1").arg(value).toDouble() : value;
+	};
 	return (
-		qFuzzyCompare(terminal.attribute("x").toDouble(), dock_elmt_.x()) &&
-		qFuzzyCompare(terminal.attribute("y").toDouble(), dock_elmt_.y()) &&
+		qFuzzyCompare(terminal.attribute("x").toDouble(),
+					  saved(dock_elmt_.x())) &&
+		qFuzzyCompare(terminal.attribute("y").toDouble(),
+					  saved(dock_elmt_.y())) &&
 		(terminal.attribute("orientation").toInt() == d->m_orientation)
 	);
 }
