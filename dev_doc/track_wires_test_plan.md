@@ -93,6 +93,17 @@ The third report and a code review found:
 - A click on a bend handle without a move could make an empty undo
   step. Now it makes none.
 
+### Fifth round
+
+The last two notes of the code review are fixed:
+
+- The bends near a symbol did not turn with it: rotating a turnout bent
+  its leg back sharply. Now the bends held from its terminals go round
+  with it when it is rotated or mirrored, and back when that is undone.
+- A terminal at an angle was taken for a terminal that had moved each
+  time a project was opened, as its place is saved with six digits. Now
+  it is recognised.
+
 ### Build
 
 ```sh
@@ -183,6 +194,11 @@ For each step, write PASS, FAIL or NOT RUN. Report as described in
     the Undo button: the whole angle change is undone in one step. (In
     a box being typed in, Ctrl+Z undoes the typing first, as in every
     other box of the editor.)
+    Give the track a bend near the symbol and one near the other end,
+    then rotate the symbol and mirror it: the bend near it goes round
+    with it, the other stays. Ctrl+Z puts the bend back. Save, close and
+    open the project from a terminal window: no line "wire end(s) on a
+    terminal that moved since the project was saved" is printed.
 
 **Hops**
 
