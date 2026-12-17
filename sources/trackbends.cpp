@@ -127,6 +127,22 @@ TrackBends TrackBends::withoutStraightBends(const QPointF &start,
 }
 
 /**
+	@brief TrackBends::turned
+	@return these bends, with those held from @p terminal (1 or 2) turned
+	by @p turn about it: the bends near a symbol go round with it when it
+	is turned or mirrored, as its terminal does. @p turn has no
+	translation.
+*/
+TrackBends TrackBends::turned(int terminal, const QTransform &turn) const
+{
+	TrackBends track = *this;
+	for (Bend &bend : track.m_bends)
+		if (bend.terminal == terminal)
+			bend.offset = turn.map(bend.offset);
+	return track;
+}
+
+/**
 	@brief TrackBends::toXml
 	Write the bends as "trackbend" children of @p conductor
 */

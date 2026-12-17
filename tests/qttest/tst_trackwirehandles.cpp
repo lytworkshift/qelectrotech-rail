@@ -28,6 +28,7 @@
 #include "qetgraphicsitem/terminal.h"
 #include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
 #include "qetproject.h"
+#include "undocommand/rotateselectioncommand.h"
 #include "ui/conductorpropertieswidget.h"
 #include "wirehops.h"
 #include <QDomDocument>
@@ -352,6 +353,85 @@ private slots:
 		}
 		QCOMPARE(stack.count(), steps);
 		QCOMPARE(m_wire->trackBends().count(), 1);
+	}
+
+		//The bends near a symbol go round with it when it is turned or
+		//mirrored, and come back when it is put back; those near the
+		//other end stay
+	void bendsTurnWithTheirSymbol()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		const QPointF near_offset(30, -40), far_offset(-50, 20);
+		m_wire->setTrackBends(TrackBends({TrackBends::Bend{1, near_offset},
+										  TrackBends::Bend{2, far_offset}}));
+		Element *turned = m_wire->terminal1->parentElement();
+		const auto offset = [this](int i) {
+			return m_wire->trackBends().bends().at(i).offset;
+		};
+		const auto close = [](const QPointF &a, const QPointF &b) {
+			return QLineF(a, b).length() < 1e-6;
+		};
+			//What the symbol does to a direction, as Qt draws it
+		const auto turn = [turned]() {
+			const QTransform t = turned->sceneTransform();
+			return QTransform(t.m11(), t.m12(), t.m21(), t.m22(), 0, 0);
+		};
+
+		turned->setRotation(90);
+		QVERIFY(close(offset(0), QPointF(40, 30)));
+		QVERIFY(close(offset(1), far_offset));
+			//The wire is drawn through the turned bend
+		const QPointF bend = m_wire->terminal1->dockConductor() + offset(0);
+		bool drawn = false;
+		for (const QPointF &point : pointsOf(m_wire))
+			drawn = drawn || close(m_wire->mapToScene(point), bend);
+		QVERIFY(drawn);
+
+		const QTransform before = turn();
+		turned->setHorizontalMirror(true);
+		QVERIFY(close(offset(0),
+					  (before.inverted() * turn()).map(QPointF(40, 30))));
+		QVERIFY(close(offset(1), far_offset));
+
+		turned->setHorizontalMirror(false);
+		turned->setRotation(0);
+		QVERIFY(close(offset(0), near_offset));
+		QVERIFY(close(offset(1), far_offset));
+	}
+
+		//Both symbols and the track turned as a group: the track keeps
+		//its shape, turned as one piece, and undo puts it back
+	void trackTurnsWithTheGroup()
+	{
+		setShape(ConductorProperties::Routing::Track, 0);
+		m_wire->setTrackBends(TrackBends({TrackBends::Bend{1, QPointF(60, -40)},
+										  TrackBends::Bend{2, QPointF(-80, 30)}}));
+		const auto drawn = [this]() {
+			QList<QPointF> points;
+			for (const QPointF &point : pointsOf(m_wire))
+				points << m_wire->mapToScene(point);
+			return points;
+		};
+		const QList<QPointF> before = drawn();
+		m_wire->setSelected(true);
+		m_wire->terminal1->parentElement()->setSelected(true);
+		m_wire->terminal2->parentElement()->setSelected(true);
+
+		QUndoStack &stack = m_diagram->undoStack();
+		stack.push(new RotateSelectionCommand(m_diagram, 90, nullptr, true));
+		const QList<QPointF> after = drawn();
+		QCOMPARE(after.size(), before.size());
+		const QTransform quarter = QTransform().rotate(90);
+		for (int i = 1 ; i < before.size() ; ++i)
+			QVERIFY(QLineF(after.at(i) - after.first(),
+						   quarter.map(before.at(i) - before.first())).length()
+					< 1e-6);
+
+		stack.undo();
+		const QList<QPointF> back = drawn();
+		QCOMPARE(back.size(), before.size());
+		for (int i = 0 ; i < before.size() ; ++i)
+			QVERIFY(QLineF(back.at(i), before.at(i)).length() < 1e-6);
 	}
 
 		//A terminal at an angle knows the dock it saved, though that is

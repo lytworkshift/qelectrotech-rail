@@ -183,6 +183,10 @@ Element::Element(
 			//follows the terminal it is docked to
 		BridgeManager::followDocks(diagram() ? diagram()->project() : nullptr, this);
 	};
+		//The bends of a track go round with the symbol they are held
+		//from, before its wires are drawn again
+	connect(this, &Element::rotationChanged, this, &Element::turnTrackBends);
+	connect(this, &Element::mirrorChanged, this, &Element::turnTrackBends);
 	connect(this, &Element::rotationChanged, update_docked_conductors);
 	connect(this, &Element::xChanged, update_docked_conductors);
 	connect(this, &Element::yChanged, update_docked_conductors);
@@ -512,6 +516,28 @@ void Element::setMirror(bool horizontal, bool vertical)
 	keepChildrenReadable();
 	update();
 	emit mirrorChanged();
+}
+
+/**
+	@brief Element::turnTrackBends
+	Turn the bends of the tracks held from the terminals of this element
+	by as much as it turned or was mirrored since the last call, so a
+	turnout takes the curves leaving it round with it. Undoing the turn
+	turns them back.
+*/
+void Element::turnTrackBends()
+{
+		//The mirrors come before the rotation (see setMirror()), and
+		//QTransform's product applies its left operand first
+	const QTransform now = mirrorTransform()
+			* QTransform().rotate(rotation());
+	const QTransform turn = m_track_turn.inverted() * now;
+	m_track_turn = now;
+	if (turn.isIdentity())
+		return;
+	for (Terminal *terminal : std::as_const(m_terminals))
+		for (Conductor *conductor : terminal->conductors())
+			conductor->turnTrackBends(terminal, turn);
 }
 
 /**

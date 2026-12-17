@@ -148,6 +148,8 @@ class Conductor : public QGraphicsObject
 		static constexpr qreal track_lead = 10;
 		TrackBends trackBends() const { return m_track_bends; }
 		void setTrackBends(const TrackBends &bends);
+		void turnTrackBends(const Terminal *terminal,
+							const QTransform &turn);
 		QVector<QPointF> cornerHandlerPoints() const;
 
 		void setPropertyToPotential(

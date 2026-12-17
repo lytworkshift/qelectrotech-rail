@@ -23,6 +23,7 @@
 #include <QDomElement>
 #include <QList>
 #include <QPointF>
+#include <QTransform>
 #include <QVector>
 
 /**
@@ -66,6 +67,7 @@ class TrackBends
 										const QPointF &end,
 										const QPointF &first,
 										const QPointF &last) const;
+		TrackBends turned(int terminal, const QTransform &turn) const;
 
 		bool isEmpty() const { return m_bends.isEmpty(); }
 		int count() const { return m_bends.count(); }

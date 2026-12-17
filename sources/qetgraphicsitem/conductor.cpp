@@ -351,6 +351,23 @@ void Conductor::setTrackBends(const TrackBends &bends)
 }
 
 /**
+	@brief Conductor::turnTrackBends
+	Turn the bends held from @p terminal by @p turn, when the symbol of
+	@p terminal is turned or mirrored (see Element::turnTrackBends()).
+	The path is drawn again by the symbol, once its terminals are in place.
+	@param terminal : terminal 1 or terminal 2 of this wire
+	@param turn : what the symbol did, without translation
+*/
+void Conductor::turnTrackBends(const Terminal *terminal,
+							   const QTransform &turn)
+{
+	const int end = terminal == terminal1 ? 1
+				  : terminal == terminal2 ? 2 : 0;
+	if (end && !m_track_bends.isEmpty())
+		m_track_bends = m_track_bends.turned(end, turn);
+}
+
+/**
 	Gere les updates
 	@param p1 Coordonnees du point d'amarrage de la borne 1
 	@param o1 Orientation de la borne 1

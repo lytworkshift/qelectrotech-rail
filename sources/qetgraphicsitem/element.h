@@ -173,6 +173,7 @@ class Element : public QetGraphicsItem
 			/// never from the store
 		ElementPlacement ownPlacement() const;
 		void storePlacement();
+		void turnTrackBends();
 			/// This symbol's texts and text groups as it saves them, in an
 			/// <element> made in @p document, from its own items
 		QDomElement ownTextsXml(QDomDocument &document) const;
@@ -584,6 +585,9 @@ class Element : public QetGraphicsItem
 		bool m_mouse_over = false;
 		bool m_horizontal_mirror = false;
 		bool m_vertical_mirror = false;
+			/// The turn and mirrors the bends of tracks were last turned
+			/// to, see turnTrackBends()
+		QTransform m_track_turn;
 		QString m_prefix;
 		QList <DynamicElementTextItem *> m_dynamic_text_list;
 		QList <ElementTextItemGroup *> m_texts_group;

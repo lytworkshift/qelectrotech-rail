@@ -297,6 +297,17 @@ private slots:
 				 QVector<QPointF>({QPointF(0, 0), QPointF(100, 50), QPointF(200, 0)}));
 	}
 
+		//Turning the bends at one end leaves those at the other
+	void bendsTurnAtOneEnd()
+	{
+		const TrackBends track = TrackBends::fromPoints(
+					{{50, 20}, {250, 20}}, {0, 0}, {300, 0});
+		const TrackBends turned = track.turned(1, QTransform().rotate(90));
+		QCOMPARE(turned.points({0, 0}, {300, 0}).first(), QPointF(-20, 50));
+		QCOMPARE(turned.points({0, 0}, {300, 0}).last(), QPointF(250, 20));
+		QCOMPARE(turned.turned(1, QTransform().rotate(-90)), track);
+	}
+
 	void bendInLineIsTakenAway()
 	{
 		const QPointF start(0, 0), end(200, 0);
